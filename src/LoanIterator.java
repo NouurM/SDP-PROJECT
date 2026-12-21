@@ -1,10 +1,11 @@
-import java.util.Map;
+import java.util.Collection;
 
 public class LoanIterator implements Iterator {
     private final java.util.Iterator<Loan> it;
 
-    public LoanIterator(Map<String, Loan> loans) {
-        this.it = loans.values().iterator();
+    // Takes any collection of loans: the aggregate's map values, or a plain list.
+    public LoanIterator(Collection<Loan> loans) {
+        this.it = loans.iterator();
     }
 
     @Override

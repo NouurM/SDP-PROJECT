@@ -1,11 +1,12 @@
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class MaterialsAggregate implements Aggregate {
+    // LinkedHashMap keeps materials in the order they were added.
     private final Map<String, LibraryMaterial> materials;
 
     public MaterialsAggregate() {
-        this.materials = new HashMap<>();
+        this.materials = new LinkedHashMap<>();
     }
 
     @Override
@@ -14,8 +15,10 @@ public class MaterialsAggregate implements Aggregate {
     }
 
     public void insertMaterial(LibraryMaterial material) {
-        // need getMaterialId() getter on LibraryMaterial 
-        materials.put(material.getMaterialId(), material);
+        if (materials.containsKey(material.getId())) {
+            throw new IllegalStateException("Material already exists.");
+        }
+        materials.put(material.getId(), material);
     }
 
     public LibraryMaterial getMaterial(String materialId) {

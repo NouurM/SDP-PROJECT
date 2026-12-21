@@ -1,73 +1,132 @@
-import java.util.ArrayList ;
-import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
+/** The library's rules and data (the M in MVC). Every change returns a LibraryEvent. */
 public class LibraryModel {
-    private LibraryDataBase DataBase ;
-    public LibraryModel(LibraryDataBase DataBase){
-        this.DataBase = DataBase ; /* pass the database to the constructor */
-    }
-    public LibraryEvent registerMember( String name ,BorrowingPolicy borrowingPolicy){
-        Member newMember = new Member(name , borrowingPolicy); //Create the member
+    private final LibraryDataBase database;
+    private final BorrowingPolicyFactory policyFactory = new BorrowingPolicyFactory();
 
-        DataBase.insertMember(newMember); // Add to the Data Base
-
-        return new LibraryEvent("_",new EventType(),newMember,"Register"); // Return its event (eventId Is still messing and its type too)
-    }
-    public LibraryMaterial searchMaterialById(String title) { // Get one material using its Id
-        return DataBase.getMaterial(title);
-    }
-    public ArrayList<LibraryMaterial> listMaterials() { // List all Materials inside our database
-        return DataBase.getAllMaterials();
-    }
-    public LibraryEvent borrowMaterial(String borrowedMaterialId , String borrowerId){
-        Member borrower = DataBase.getMember(borrowerId); // Get The member Object by its ID
-        LibraryMaterial borrowedMaterial = DataBase.getMaterial(borrowedMaterialId); // Get Material Object by its ID
-        Loan newLoan = new Loan(LocalDateTime.now(),LocalDateTime.now().plusDays(14),borrower,borrowedMaterial,"_");// Due Date is 14 days Later
-        DataBase.insertActiveLoan(newLoan,new LoanKey()); // Still don't know what's  loan key ;
-        return new LibraryEvent("_",new EventType(),borrower,borrowedMaterial,"Borrow");
-
-    }
-    public LibraryEvent returnMaterial(String returnedMaterialId , String borrowerId) { // Traversing Loans will be faster
-        Member borrower = DataBase.getMember(borrowerId); // Get The member Object by its ID
-        LibraryMaterial returnedMaterial = DataBase.getMaterial(returnedMaterialId);// Get Material Object by its ID
-        Loan loan = DataBase.getLoan(borrower,returnedMaterial);
-        // loan.terminate()
-        DataBase.removeActiveLoan(loan); // Why we will need Key ?
-        return new LibraryEvent("_",new EventType(),borrower,returnedMaterial,"Return");
-
-
-    }
-    public ArrayList<Loan> listMemberLoans (String memberId){
-        Member member = DataBase.getMember(memberId);
-        return DataBase.getAllMemberLoans(member);
-    }
-    public LibraryEvent requestReservation(String memberId , String libraryMaterialId){
-        Member member = DataBase.getMember(memberId); // Get The member Object by its ID
-        LibraryMaterial libraryMaterial = DataBase.getMaterial(libraryMaterialId); // Get Material Object by its ID
-        // Create New Reservation Here --> Add itself in member and in material
-        return new LibraryEvent("_",new EventType(),member,libraryMaterial,"Create Reservation");
-
-    }
-    public LibraryEvent cancelReservation(String memberId , String libraryMaterialId){
-        Member member = DataBase.getMember(memberId); // Get The member Object by its ID
-        LibraryMaterial libraryMaterial = DataBase.getMaterial(libraryMaterialId); // Get Material Object by its ID
-        // Use  the member ID and the material to find the reservation and then cancel it
-        return new LibraryEvent("_",new EventType(),member,libraryMaterial,"Cancel Reservation");
-
-    }
-    public LibraryEvent completeReservation(String memberId , String libraryMaterialId){
-        Member member = DataBase.getMember(memberId); // Get The member Object by its ID
-        LibraryMaterial libraryMaterial = DataBase.getMaterial(libraryMaterialId); // Get Material Object by its ID
-        // Use  the member ID and the material to find the reservation and then complete it
-        return new LibraryEvent("_",new EventType(),member,libraryMaterial,"complete Reservation");
-
+    public LibraryModel(LibraryDataBase database) {
+        this.database = database;
     }
 
-    public LibraryEvent attachPolicy( String memberId ,BorrowingPolicy borrowingPolicy){
-        Member member = DataBase.getMember(memberId); // Get The member Object by its ID
-        member.setPolicy(borrowingPolicy);
-        return new LibraryEvent("_",new EventType(),member,"attaching Policy"); // Return its event (eventId Is still messing and its type too)
+    // ---------- lookups ----------
+
+    public Member getMember(String memberId) {
+        return database.getMember(memberId);
     }
 
+    public LibraryMaterial getMaterial(String materialId) {
+        return database.getMaterial(materialId);
+    }
 
+    public LibraryMaterial searchMaterial(String title) {
+        return database.searchMaterial(title);
+    }
+
+    public Iterator getMaterialsIterator() {
+        return database.createMaterialsIterator();
+    }
+
+    public Iterator getLoanIterator() {
+        return database.createLoansIterator();
+    }
+
+    public List<LibraryMaterial> listMaterials() {
+        List<LibraryMaterial> result = new ArrayList<>();
+        Iterator iterator = database.createMaterialsIterator();
+        while (iterator.hasNext()) {
+            result.add((LibraryMaterial) iterator.Next());
+        }
+        return result;
+    }
+
+    public List<Member> listMembers() {
+        List<Member> result = new ArrayList<>();
+        Iterator iterator = database.createMembersIterator();
+        while (iterator.hasNext()) {
+            result.add((Member) iterator.Next());
+        }
+        return result;
+    }
+
+    // Every loan the member ever had, active or returned.
+    public List<Loan> listLoans(Member member) {
+        return database.getAllMemberLoans(member);
+    }
+
+    // ---------- materials ----------
+
+    public LibraryEvent addMaterial(String title, String type) {
+        LibraryMaterial material = new LibraryMaterial(title, type);
+        database.insertMaterial(material);
+        return new LibraryEvent(EventType.MATERIAL_ADDED, null, material,
+                String.format("Added %s: \"%s\" (%s).", material.getId(), title, type));
+    }
+
+    // ---------- members and policies ----------
+
+    // category is "student" or "staff"; the factory picks the matching policy.
+    public LibraryEvent registerMember(String name, String category) {
+        BorrowingPolicy policy;
+        try {
+            policy = policyFactory.createPolicy(category);
+        } catch (IllegalArgumentException e) {
+            return new LibraryEvent(EventType.REGISTRATION_ERROR, null, e.getMessage());
+        }
+        Member newMember = new Member(name, policy);
+        database.insertMember(newMember);
+        return new LibraryEvent(EventType.MEMBER_REGISTERED, newMember,
+                String.format("Registered %s as %s (%s, up to %d loans).",
+                        name, newMember.getId(), category.trim().toLowerCase(), policy.getLoanLimit()));
+    }
+
+    public LibraryEvent attachPolicy(Member member, String category) {
+        if (member == null) {
+            return new LibraryEvent(EventType.POLICY_ERROR, null, "No such member.");
+        }
+        BorrowingPolicy policy;
+        try {
+            policy = policyFactory.createPolicy(category);
+        } catch (IllegalArgumentException e) {
+            return new LibraryEvent(EventType.POLICY_ERROR, member, e.getMessage());
+        }
+        member.setPolicy(policy);
+        return new LibraryEvent(EventType.POLICY_ATTACHED, member,
+                String.format("%s now has the %s policy (up to %d loans).",
+                        member.getName(), category.trim().toLowerCase(), policy.getLoanLimit()));
+    }
+
+    // ---------- loans ----------
+
+    public LibraryEvent borrowMaterial(Member borrower, LibraryMaterial material) {
+        return material.borrowMaterial(borrower);
+    }
+
+    public LibraryEvent returnMaterial(Member borrower, LibraryMaterial material) {
+        return material.returnMaterial(borrower);
+    }
+
+    // ---------- reservations ----------
+
+    // The member a returned material is being held for, or null when nobody is waiting.
+    public Member getTheNextReserver(LibraryMaterial material) {
+        Reservation next = material.getNextReservation();
+        if (next == null) {
+            return null;
+        }
+        return database.getMember(next.getMemberId());
+    }
+
+    public LibraryEvent requestReservation(Member member, LibraryMaterial material) {
+        return material.reserveMaterial(member);
+    }
+
+    public LibraryEvent cancelReservation(Member member, LibraryMaterial material) {
+        return material.declineReservation(member);
+    }
+
+    public LibraryEvent completeReservation(Member member, LibraryMaterial material) {
+        return material.completeReservation(member);
+    }
 }
