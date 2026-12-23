@@ -1,10 +1,10 @@
 public class ReturnMaterialCommand extends MaterialCommand {
-    public ReturnMaterialCommand(LibraryModel model, Member member, LibraryMaterial material) {
-        super(model, member, material);
+    public ReturnMaterialCommand(LibraryController controller, String memberId, String materialId) {
+        super(controller, memberId, materialId);
     }
 
     @Override
     public LibraryEvent execute() {
-        return model.returnMaterial(member, material);
+        return controller.returnMaterial(memberId, materialId);
     }
 }

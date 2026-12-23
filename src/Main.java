@@ -1,21 +1,10 @@
 import java.util.Scanner;
 
-/**
- * Builds the library and runs the interactive menu. Main reads all the input, passes each request to
- * the controller, and uses the view for the menu and prompts.
- *
- * Patterns in this project:
- *   Singleton  - LibraryDataBase.getDB()
- *   Iterator   - Aggregate / Iterator with the Materials, Members and Loans aggregates
- *   State      - MaterialState with Available, Borrowed and Reserved
- *   Factory    - BorrowingPolicyFactory makes Student or Staff borrowing policies
- *   Observer   - LibraryController (subject) with LibraryMemberNotice and LibraryActivityLog
- *   MVC        - LibraryModel, LibraryView, LibraryController
- *   Command    - LibraryCommand, MaterialCommand and its five commands, run by CommandHistory
- */
 public class Main {
+
     private static final Scanner in = new Scanner(System.in); // one Scanner for the whole program
     private static final LibraryView view = new LibraryView(System.out);
+    private static final CommandInvoker invoker = new CommandInvoker();
     private static LibraryController controller;
 
     public static void main(String[] args) {
@@ -73,6 +62,7 @@ public class Main {
                 case "10": cancelReservation(); break;
                 case "11": listLoans(); break;
                 case "12": view.showActivityLog(activityLog.getEntries()); break;
+                case "13": undo(); break;
                 case "0":  view.showMessage("Goodbye."); return;
                 default:   view.showMessage("  [!] Please choose a number from the menu.");
             }
@@ -93,7 +83,7 @@ public class Main {
         if (title == null) return;
         String type = ask("Type (for example Book or Journal)");
         if (type == null) return;
-        controller.addMaterial(title, type);
+        invoker.execute(new AddMaterialCommand(controller, title, type));
     }
 
     // ---------- members ----------
@@ -101,17 +91,17 @@ public class Main {
     private static void registerMember() {
         String name = ask("Name");
         if (name == null) return;
-        String category = ask("Category (student or staff)");
-        if (category == null) return;
-        controller.registerMember(name, category);
+        String policy = ask("Category (student or staff)");
+        if (policy == null) return;
+        invoker.execute(new RegisterMemberCommand(controller, name, policy));
     }
 
     private static void changePolicy() {
         String memberId = ask("Member ID");
         if (memberId == null) return;
-        String category = ask("New category (student or staff)");
-        if (category == null) return;
-        controller.attachPolicy(memberId, category);
+        String policy = ask("New category (student or staff)");
+        if (policy == null) return;
+        invoker.execute(new ChangePolicyCommand(controller, memberId, policy));
     }
 
     // ---------- loans ----------
@@ -121,7 +111,7 @@ public class Main {
         if (memberId == null) return;
         String materialId = ask("Material ID");
         if (materialId == null) return;
-        controller.borrowMaterial(memberId, materialId);
+        invoker.execute(new BorrowMaterialCommand(controller, memberId, materialId));
     }
 
     private static void returnItem() {
@@ -129,7 +119,7 @@ public class Main {
         if (memberId == null) return;
         String materialId = ask("Material ID");
         if (materialId == null) return;
-        LibraryEvent result = controller.returnMaterial(memberId, materialId);
+        LibraryEvent result = invoker.execute(new ReturnMaterialCommand(controller, memberId, materialId));
         if (result != null && !result.isError()) {
             offerToReservers(materialId);
         }
@@ -143,10 +133,10 @@ public class Main {
                     next.getName(), next.getId()));
             if (answer == null) return;
             if (answer.trim().equalsIgnoreCase("yes") || answer.trim().equalsIgnoreCase("y")) {
-                controller.completeReservation(next.getId(), materialId);
+                invoker.execute(new CompleteReservationCommand(controller, next.getId(), materialId));
                 return;
             }
-            controller.cancelReservation(next.getId(), materialId); // they pass; the next member is asked
+            invoker.execute(new CancelReservationCommand(controller, next.getId(), materialId)); // they pass; the next member is asked
         }
     }
 
@@ -163,7 +153,7 @@ public class Main {
         if (memberId == null) return;
         String materialId = ask("Material ID");
         if (materialId == null) return;
-        controller.requestReservation(memberId, materialId);
+        invoker.execute(new ReserveMaterialCommand(controller, memberId, materialId));
     }
 
     private static void cancelReservation() {
@@ -171,7 +161,17 @@ public class Main {
         if (memberId == null) return;
         String materialId = ask("Material ID");
         if (materialId == null) return;
-        controller.cancelReservation(memberId, materialId);
+        invoker.execute(new CancelReservationCommand(controller, memberId, materialId));
+    }
+
+    // ---------- undo ----------
+
+    private static void undo() {
+        if (invoker.canUndo()) {
+            invoker.undo();
+        } else {
+            view.showMessage("  [!] There is nothing that can be undone.");
+        }
     }
 
     // ---------- input helper ----------

@@ -66,35 +66,35 @@ public class LibraryModel {
 
     // ---------- members and policies ----------
 
-    // category is "student" or "staff"; the factory picks the matching policy.
-    public LibraryEvent registerMember(String name, String category) {
-        BorrowingPolicy policy;
+    // policy is "student" or "staff"; the factory makes the matching object.
+    public LibraryEvent registerMember(String name, String policy) {
+        BorrowingPolicy borrowingPolicy;
         try {
-            policy = policyFactory.createPolicy(category);
+            borrowingPolicy = policyFactory.createPolicy(policy);
         } catch (IllegalArgumentException e) {
             return new LibraryEvent(EventType.REGISTRATION_ERROR, null, e.getMessage());
         }
-        Member newMember = new Member(name, policy);
+        Member newMember = new Member(name, borrowingPolicy);
         database.insertMember(newMember);
         return new LibraryEvent(EventType.MEMBER_REGISTERED, newMember,
                 String.format("Registered %s as %s (%s, up to %d loans).",
-                        name, newMember.getId(), category.trim().toLowerCase(), policy.getLoanLimit()));
+                        name, newMember.getId(), policy.trim().toLowerCase(), borrowingPolicy.getLoanLimit()));
     }
 
-    public LibraryEvent attachPolicy(Member member, String category) {
+    public LibraryEvent attachPolicy(Member member, String policy) {
         if (member == null) {
             return new LibraryEvent(EventType.POLICY_ERROR, null, "No such member.");
         }
-        BorrowingPolicy policy;
+        BorrowingPolicy borrowingPolicy;
         try {
-            policy = policyFactory.createPolicy(category);
+            borrowingPolicy = policyFactory.createPolicy(policy);
         } catch (IllegalArgumentException e) {
             return new LibraryEvent(EventType.POLICY_ERROR, member, e.getMessage());
         }
-        member.setPolicy(policy);
+        member.setPolicy(borrowingPolicy);
         return new LibraryEvent(EventType.POLICY_ATTACHED, member,
                 String.format("%s now has the %s policy (up to %d loans).",
-                        member.getName(), category.trim().toLowerCase(), policy.getLoanLimit()));
+                        member.getName(), policy.trim().toLowerCase(), borrowingPolicy.getLoanLimit()));
     }
 
     // ---------- loans ----------

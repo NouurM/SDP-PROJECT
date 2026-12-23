@@ -12,7 +12,6 @@ public class LibraryController implements LibrarySubject {
     private final LibraryModel model;
     private final LibraryView view;
     private final List<LibraryObserver> observers = new ArrayList<>();
-    private final CommandHistory commandHistory = new CommandHistory();
     private LibraryEvent currentEvent;
 
     public LibraryController(LibraryModel model, LibraryView view) {
@@ -110,21 +109,21 @@ public class LibraryController implements LibrarySubject {
         return publish(model.addMaterial(title.trim(), type.trim()));
     }
 
-    // category is "student" or "staff"; the model's factory picks the policy
-    public LibraryEvent registerMember(String name, String category) {
+    // policy is "student" or "staff"; the model's factory makes the matching object
+    public LibraryEvent registerMember(String name, String policy) {
         if (isBlank(name)) {
             return report(EventType.REGISTRATION_ERROR, "A member needs a name.");
         }
-        if (isBlank(category)) {
+        if (isBlank(policy)) {
             return report(EventType.REGISTRATION_ERROR, "Choose a category: student or staff.");
         }
-        return publish(model.registerMember(name.trim(), category));
+        return publish(model.registerMember(name.trim(), policy));
     }
 
-    public LibraryEvent attachPolicy(String memberId, String category) {
+    public LibraryEvent attachPolicy(String memberId, String policy) {
         Member member = findMember(memberId);
         if (member == null) return currentEvent;
-        return publish(model.attachPolicy(member, category == null ? "" : category));
+        return publish(model.attachPolicy(member, policy == null ? "" : policy));
     }
 
     public LibraryEvent borrowMaterial(String memberId, String materialId) {
@@ -132,7 +131,7 @@ public class LibraryController implements LibrarySubject {
         if (member == null) return currentEvent;
         LibraryMaterial material = findMaterial(materialId);
         if (material == null) return currentEvent;
-        return publish(commandHistory.execute(new BorrowMaterialCommand(model, member, material)));
+        return publish(model.borrowMaterial(member, material));
     }
 
     public LibraryEvent returnMaterial(String memberId, String materialId) {
@@ -140,7 +139,7 @@ public class LibraryController implements LibrarySubject {
         if (member == null) return currentEvent;
         LibraryMaterial material = findMaterial(materialId);
         if (material == null) return currentEvent;
-        return publish(commandHistory.execute(new ReturnMaterialCommand(model, member, material)));
+        return publish(model.returnMaterial(member, material));
     }
 
     public LibraryEvent requestReservation(String memberId, String materialId) {
@@ -148,7 +147,7 @@ public class LibraryController implements LibrarySubject {
         if (member == null) return currentEvent;
         LibraryMaterial material = findMaterial(materialId);
         if (material == null) return currentEvent;
-        return publish(commandHistory.execute(new ReserveMaterialCommand(model, member, material)));
+        return publish(model.requestReservation(member, material));
     }
 
     public LibraryEvent cancelReservation(String memberId, String materialId) {
@@ -156,7 +155,7 @@ public class LibraryController implements LibrarySubject {
         if (member == null) return currentEvent;
         LibraryMaterial material = findMaterial(materialId);
         if (material == null) return currentEvent;
-        return publish(commandHistory.execute(new CancelReservationCommand(model, member, material)));
+        return publish(model.cancelReservation(member, material));
     }
 
     public LibraryEvent completeReservation(String memberId, String materialId) {
@@ -164,7 +163,7 @@ public class LibraryController implements LibrarySubject {
         if (member == null) return currentEvent;
         LibraryMaterial material = findMaterial(materialId);
         if (material == null) return currentEvent;
-        return publish(commandHistory.execute(new CompleteReservationCommand(model, member, material)));
+        return publish(model.completeReservation(member, material));
     }
 
     // ---------- helpers ----------

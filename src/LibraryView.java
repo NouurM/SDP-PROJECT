@@ -29,7 +29,7 @@ public class LibraryView {
         out.println(" Members     4. List all     5. Register          6. Change policy");
         out.println(" Loans       7. Borrow       8. Return            11. A member's loans");
         out.println(" Reserving   9. Reserve      10. Cancel reservation");
-        out.println(" Staff       12. Activity log                      0. Exit");
+        out.println(" Staff       12. Activity log   13. Undo last action   0. Exit");
     }
 
     public void showPrompt(String prompt) {

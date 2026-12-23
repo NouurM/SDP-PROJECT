@@ -1,10 +1,10 @@
 public class CompleteReservationCommand extends MaterialCommand {
-    public CompleteReservationCommand(LibraryModel model, Member member, LibraryMaterial material) {
-        super(model, member, material);
+    public CompleteReservationCommand(LibraryController controller, String memberId, String materialId) {
+        super(controller, memberId, materialId);
     }
 
     @Override
     public LibraryEvent execute() {
-        return model.completeReservation(member, material);
+        return controller.completeReservation(memberId, materialId);
     }
 }

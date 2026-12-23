@@ -1,10 +1,25 @@
 public class BorrowMaterialCommand extends MaterialCommand {
-    public BorrowMaterialCommand(LibraryModel model, Member member, LibraryMaterial material) {
-        super(model, member, material);
+    private boolean usedReservation; // the borrow took the member out of the queue
+
+    public BorrowMaterialCommand(LibraryController controller, String memberId, String materialId) {
+        super(controller, memberId, materialId);
     }
 
     @Override
     public LibraryEvent execute() {
-        return model.borrowMaterial(member, material);
+        LibraryEvent event = controller.borrowMaterial(memberId, materialId);
+        usedReservation = event.getEventType() == EventType.RESERVATION_FULFILLED;
+        return event;
+    }
+
+    // Returning the material wouldn't give a member their place in the queue back.
+    @Override
+    public boolean canUndo() {
+        return !usedReservation;
+    }
+
+    @Override
+    public LibraryEvent undo() {
+        return controller.returnMaterial(memberId, materialId);
     }
 }
