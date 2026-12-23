@@ -46,8 +46,6 @@ When a reserved material comes back, the program offers it to each waiting membe
 | Observer | `LibraryController` is the `LibrarySubject`; `LibraryMemberNotice` prints each result, `LibraryActivityLog` records it |
 | MVC | `LibraryModel` (rules and data), `LibraryView` (prints only), `LibraryController` (holds the view, checks input, calls the model, notifies observers); `Main` reads the input and runs the menu |
 
-The class diagram is in `docs/class-diagram.puml`, with a rendered copy in `docs/class-diagram.png`.
-
 ## Rules
 
 - **Loans:** a loan lasts 30 days. A returned loan stays in the member's history with status RETURNED.
