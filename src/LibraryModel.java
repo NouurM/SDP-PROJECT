@@ -1,10 +1,11 @@
 import java.util.ArrayList;
 import java.util.List;
 
-/** The library's rules and data (the M in MVC). Every change returns a LibraryEvent. */
+/** The library's rules and data (the M in MVC). Every action on the library returns a LibraryEvent. */
 public class LibraryModel {
     private final LibraryDataBase database;
     private final BorrowingPolicyFactory policyFactory = new BorrowingPolicyFactory();
+    private final List<LibraryEvent> events = new ArrayList<>(); // the activity log, oldest first
 
     public LibraryModel(LibraryDataBase database) {
         this.database = database;
@@ -128,5 +129,15 @@ public class LibraryModel {
 
     public LibraryEvent completeReservation(Member member, LibraryMaterial material) {
         return material.completeReservation(member);
+    }
+
+    // ---------- activity log ----------
+
+    public void recordEvent(LibraryEvent event) {
+        events.add(event);
+    }
+
+    public List<LibraryEvent> listEvents() {
+        return new ArrayList<>(events); // a copy, so the log can't be changed from outside
     }
 }

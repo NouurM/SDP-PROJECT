@@ -1,30 +1,17 @@
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
-
-/** Observer that keeps a record of every event, with its time, for staff to review. */
+/** Observer that passes every event to the model, which keeps them for staff to review. */
 public class LibraryActivityLog implements LibraryObserver {
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
-
     private final LibrarySubject subject;
-    private final List<String> entries = new ArrayList<>();
+    private final LibraryModel model;
 
-    public LibraryActivityLog(LibrarySubject subject) {
+    public LibraryActivityLog(LibrarySubject subject, LibraryModel model) {
         this.subject = subject;
+        this.model = model;
         subject.addObserver(this); // start watching as soon as it is created
     }
 
     @Override
     public void notify(LibraryEvent event) {
-        String who = event.getMember() == null ? "-" : event.getMember().getId();
-        String what = event.getMaterial() == null ? "-" : event.getMaterial().getId();
-        entries.add(String.format("%s  %s  %-22s %-10s %-12s %s",
-                event.getTimestamp().format(TIME), event.getEventId(), event.getEventType(),
-                who, what, event.getDescription()));
-    }
-
-    public List<String> getEntries() {
-        return new ArrayList<>(entries); // a copy, so the log can't be changed from outside
+        model.recordEvent(event);
     }
 
     public void stopWatching() {

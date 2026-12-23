@@ -73,7 +73,9 @@ flowchart LR
     Controller -->|asks to act| Model[LibraryModel]
     Model --> Domain[Materials, members, loans]
     Model --> DB[(LibraryDataBase)]
-    Controller -->|events| Observers[Member notice and activity log]
+    Controller -->|events| Notice[LibraryMemberNotice]
+    Controller -->|events| Log[LibraryActivityLog]
+    Log -->|records each event| Model
 ```
 
 One request, for example "borrow", travels like this:
@@ -152,7 +154,7 @@ stateDiagram-v2
 | Observer | Reaction |
 | --- | --- |
 | `LibraryMemberNotice` | Prints one line: `[ok]` or `[!]` and the description |
-| `LibraryActivityLog` | Records the time, event ID, type, member and material |
+| `LibraryActivityLog` | Passes the event to the model, which keeps it for the activity log |
 
 **Why we chose it.** The controller only knows the `LibraryObserver` interface. A new reaction is a new class that subscribes, with no change to existing code. Observers can also be removed: `Main` mutes the notice while it loads the sample data.
 
@@ -227,7 +229,7 @@ Lists and searches are not commands, because they change nothing.
 
 Only the top command can be undone. If it can't be, the older ones stay locked, because reversing them out of order could contradict what happened later. An undo goes through the controller like any other action, so it is checked, shown and logged.
 
-The activity log is separate: it is an observer that records *events*, including errors, as text. The stack holds the command *objects*, which is what makes undo possible.
+The activity log is separate: `LibraryActivityLog` is an observer that passes every *event*, including errors, to the model, which keeps them in a list. The stack holds the command *objects*, which is what makes undo possible.
 
 ## Data structures
 
@@ -239,7 +241,7 @@ The activity log is separate: it is an observer that records *events*, including
 | Reservation queue of a material | `ArrayDeque<Reservation>` | `LibraryMaterial` |
 | A member's loans and reservations | `ArrayList` | `Member` |
 | Observers | `ArrayList<LibraryObserver>` | `LibraryController` |
-| Activity log | `ArrayList<String>` | `LibraryActivityLog` |
+| Activity log | `ArrayList<LibraryEvent>` | `LibraryModel` |
 | Command history (a stack) | `ArrayDeque<LibraryCommand>` | `CommandInvoker` |
 | Titles for the loan table | `HashMap<String, String>` | `LibraryController` |
 | Fixed sets of values | `enum` | `States`, `LoanStatus`, `EventType` |

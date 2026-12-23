@@ -9,6 +9,7 @@ import java.util.Map;
  */
 public class LibraryView {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final PrintStream out;
 
@@ -93,13 +94,17 @@ public class LibraryView {
         }
     }
 
-    public void showActivityLog(List<String> entries) {
-        if (entries.isEmpty()) {
+    public void showActivityLog(List<LibraryEvent> events) {
+        if (events.isEmpty()) {
             out.println("  Nothing has happened yet.");
             return;
         }
-        for (String entry : entries) {
-            out.println("  " + entry);
+        for (LibraryEvent event : events) {
+            String who = event.getMember() == null ? "-" : event.getMember().getId();
+            String what = event.getMaterial() == null ? "-" : event.getMaterial().getId();
+            out.printf("  %s  %s  %-22s %-10s %-12s %s%n",
+                    event.getTimestamp().format(TIME), event.getEventId(), event.getEventType(),
+                    who, what, event.getDescription());
         }
     }
 

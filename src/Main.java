@@ -13,7 +13,7 @@ public class Main {
         controller = new LibraryController(model, view);
 
         // Observers register themselves with the controller when created.
-        LibraryActivityLog activityLog = new LibraryActivityLog(controller);
+        new LibraryActivityLog(controller, model);
         LibraryMemberNotice notice = new LibraryMemberNotice(controller, System.out);
 
         // Sample data, so there is something to try straight away.
@@ -37,10 +37,10 @@ public class Main {
 
         view.showMessage("Sample data: materials Material001-Material007, members Member001 (student) and Member002 (staff).");
 
-        runMenu(activityLog);
+        runMenu();
     }
 
-    private static void runMenu(LibraryActivityLog activityLog) {
+    private static void runMenu() {
         view.showWelcome();
         while (true) {
             view.showMenu();
@@ -61,7 +61,7 @@ public class Main {
                 case "9":  requestReservation(); break;
                 case "10": cancelReservation(); break;
                 case "11": listLoans(); break;
-                case "12": view.showActivityLog(activityLog.getEntries()); break;
+                case "12": controller.showActivityLog(); break;
                 case "13": undo(); break;
                 case "0":  view.showMessage("Goodbye."); return;
                 default:   view.showMessage("  [!] Please choose a number from the menu.");

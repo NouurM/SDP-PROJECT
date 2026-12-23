@@ -83,6 +83,10 @@ public class LibraryController implements LibrarySubject {
         view.showLoans(loans, titles);
     }
 
+    public void showActivityLog() {
+        view.showActivityLog(model.listEvents());
+    }
+
     public Member getMember(String memberId) {
         return isBlank(memberId) ? null : model.getMember(normalizeId(memberId));
     }
