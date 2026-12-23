@@ -1,4 +1,10 @@
-package PACKAGE_NAME;
+public class CompleteReservationCommand extends MaterialCommand {
+    public CompleteReservationCommand(LibraryModel model, Member member, LibraryMaterial material) {
+        super(model, member, material);
+    }
 
-public class CompleteReservationCommand {
+    @Override
+    public LibraryEvent execute() {
+        return model.completeReservation(member, material);
+    }
 }

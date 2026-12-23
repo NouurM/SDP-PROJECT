@@ -1,4 +1,10 @@
-package PACKAGE_NAME;
+public class ReturnMaterialCommand extends MaterialCommand {
+    public ReturnMaterialCommand(LibraryModel model, Member member, LibraryMaterial material) {
+        super(model, member, material);
+    }
 
-public class ReturnMaterialCommand {
+    @Override
+    public LibraryEvent execute() {
+        return model.returnMaterial(member, material);
+    }
 }

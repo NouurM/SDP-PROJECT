@@ -11,6 +11,7 @@ import java.util.Scanner;
  *   Factory    - BorrowingPolicyFactory makes Student or Staff borrowing policies
  *   Observer   - LibraryController (subject) with LibraryMemberNotice and LibraryActivityLog
  *   MVC        - LibraryModel, LibraryView, LibraryController
+ *   Command    - LibraryCommand, MaterialCommand and its five commands, run by CommandHistory
  */
 public class Main {
     private static final Scanner in = new Scanner(System.in); // one Scanner for the whole program

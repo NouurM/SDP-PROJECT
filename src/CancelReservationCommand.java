@@ -1,4 +1,10 @@
-package PACKAGE_NAME;
+public class CancelReservationCommand extends MaterialCommand {
+    public CancelReservationCommand(LibraryModel model, Member member, LibraryMaterial material) {
+        super(model, member, material);
+    }
 
-public class CancelReservationCommand {
+    @Override
+    public LibraryEvent execute() {
+        return model.cancelReservation(member, material);
+    }
 }

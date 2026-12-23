@@ -12,6 +12,7 @@ public class LibraryController implements LibrarySubject {
     private final LibraryModel model;
     private final LibraryView view;
     private final List<LibraryObserver> observers = new ArrayList<>();
+    private final CommandHistory commandHistory = new CommandHistory();
     private LibraryEvent currentEvent;
 
     public LibraryController(LibraryModel model, LibraryView view) {
@@ -131,7 +132,7 @@ public class LibraryController implements LibrarySubject {
         if (member == null) return currentEvent;
         LibraryMaterial material = findMaterial(materialId);
         if (material == null) return currentEvent;
-        return publish(model.borrowMaterial(member, material));
+        return publish(commandHistory.execute(new BorrowMaterialCommand(model, member, material)));
     }
 
     public LibraryEvent returnMaterial(String memberId, String materialId) {
@@ -139,7 +140,7 @@ public class LibraryController implements LibrarySubject {
         if (member == null) return currentEvent;
         LibraryMaterial material = findMaterial(materialId);
         if (material == null) return currentEvent;
-        return publish(model.returnMaterial(member, material));
+        return publish(commandHistory.execute(new ReturnMaterialCommand(model, member, material)));
     }
 
     public LibraryEvent requestReservation(String memberId, String materialId) {
@@ -147,7 +148,7 @@ public class LibraryController implements LibrarySubject {
         if (member == null) return currentEvent;
         LibraryMaterial material = findMaterial(materialId);
         if (material == null) return currentEvent;
-        return publish(model.requestReservation(member, material));
+        return publish(commandHistory.execute(new ReserveMaterialCommand(model, member, material)));
     }
 
     public LibraryEvent cancelReservation(String memberId, String materialId) {
@@ -155,7 +156,7 @@ public class LibraryController implements LibrarySubject {
         if (member == null) return currentEvent;
         LibraryMaterial material = findMaterial(materialId);
         if (material == null) return currentEvent;
-        return publish(model.cancelReservation(member, material));
+        return publish(commandHistory.execute(new CancelReservationCommand(model, member, material)));
     }
 
     public LibraryEvent completeReservation(String memberId, String materialId) {
@@ -163,7 +164,7 @@ public class LibraryController implements LibrarySubject {
         if (member == null) return currentEvent;
         LibraryMaterial material = findMaterial(materialId);
         if (material == null) return currentEvent;
-        return publish(model.completeReservation(member, material));
+        return publish(commandHistory.execute(new CompleteReservationCommand(model, member, material)));
     }
 
     // ---------- helpers ----------
