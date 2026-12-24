@@ -12,7 +12,7 @@ public class LoansAggregate implements Aggregate {
 
     @Override
     public Iterator createIterator() {
-        return new LoanIterator(loans.values());
+        return new LoanIterator(loans);
     }
 
     public void insertLoans(Loan loan) {

@@ -14,11 +14,9 @@ public class Main {
 
         // Observers register themselves with the controller when created.
         new LibraryActivityLog(controller, model);
-        LibraryMemberNotice notice = new LibraryMemberNotice(controller, System.out);
 
         // Sample data, so there is something to try straight away.
         // The notice observer stays quiet during setup; the activity log still records it.
-        controller.removeObserver(notice);
         String[][] materials = {
                 {"Clean Code", "Book"},
                 {"The Pragmatic Programmer", "Book"},
@@ -33,7 +31,7 @@ public class Main {
         }
         controller.registerMember("Ziad Elsisi", "student");
         controller.registerMember("Moahmmed Salah ", "staff");
-        controller.addObserver(notice);
+        LibraryMemberNotice notice = new LibraryMemberNotice(controller, System.out);
 
         view.showMessage("Sample data: materials Material001-Material007, members Member001 (student) and Member002 (staff).");
 
