@@ -18,11 +18,10 @@ public class Available implements MaterialState {
     public LibraryEvent borrowMaterial(Member member) {
         if(member.canBorrow()){
                  LibraryDataBase database=LibraryDataBase.getDB();
-        LoanKey loanKey=new LoanKey(member.getId(),libraryMaterial.getId()); // under discussion with the team
         LocalDateTime now =LocalDateTime.now();
         Loan loan= new Loan(now,now.plusDays(30),member,libraryMaterial,"borrowed"); // asume borrow duration 30 days
         database.insertLoan(loan);
-        database.insertActiveLoan(loanKey, loan);
+        database.insertActiveLoan(loan);
         LibraryEvent event =new LibraryEvent(EventType.Material_BORROWED,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"was borrowed sucessfully");
         this.libraryMaterial.setState(new Borrowed(libraryMaterial));
         this.libraryMaterial.setStateEnum(States.Borrowed);

@@ -71,10 +71,9 @@ There were two sources: four separate files and `librarySystem.zip`. Where they 
 
 | Restored | Source | Changed from the original |
 | --- | --- | --- |
-| `Available`, `Borrowed`, `Reserved` | Separate files | Only the lines that name the package and the database |
+| `Available`, `Borrowed`, `Reserved` | Separate files | Only the lines that name the package, the database and `LoanKey` |
 | `States` | Separate file | Only the package line |
 | `MaterialState`, `Reservation` | Zip | Only the package line |
-| `LoanKey` | Zip | Added `equals` and `hashCode` |
 | `Loan` | Zip | Constructor takes the member and material, and counts the loan on the member |
 | `LibraryMaterial` | Zip | Added the enum value, `isQueueEmpty` and three getters |
 | Active loans in `LibraryDataBase` | Zip (`LibraryDatabase`) | `removeActiveLoan` also closes the loan |
@@ -91,7 +90,7 @@ Conflicts settled in favour of the separate files:
 | --- | --- |
 | Removed `package project;` | Our classes are in the default package, which a named package can't use. |
 | `LibraryDatabase.getdatabase()` became `LibraryDataBase.getDB()` | This is our database. The two names differ only in case, so both files can't exist in one folder on macOS or Windows. |
-| `equals` and `hashCode` in `LoanKey` | It is a map key. Without them no active loan is ever found, so nothing could be returned. |
+| Removed `LoanKey` | We don't need it. A material has one open loan at most, so the material ID is enough to find it. The state classes now pass the member and material IDs directly. |
 | `setStateEnum` and `isQueueEmpty` in `LibraryMaterial` | The separate files call them, but the zip doesn't have them. |
 | `Loan` calls `addMemberLoan` | Nothing in the zip increased the member's loan count, so `canBorrow()` would always be true. |
 
@@ -99,7 +98,7 @@ Conflicts settled in favour of the separate files:
 
 | Our file | Change |
 | --- | --- |
-| `LibraryDataBase` | Keeps open loans in a map by `LoanKey` instead of scanning all loans. Removing one marks it `returned` and lowers the member's loan count. |
+| `LibraryDataBase` | Keeps open loans in a map by material ID instead of scanning all loans. Removing one marks it `returned` and lowers the member's loan count. |
 | `LibraryModel` | Calls `ReserveMaterial`, and keeps each member's own reservation list in step with the queue. |
 | `LibraryModel.cancelReservation` | Puts a held material back to `Available` when the last reservation is cancelled. The restored `Reserved` leaves it held with an empty queue, and nobody could borrow it again. |
 | `EventType` | Uses the original names `Material_BORROWED`, `Material_RETURNED` and `Material_RESERVED`. |
@@ -300,7 +299,7 @@ The activity log is separate: `LibraryActivityLog` is an observer that passes ev
 | Materials, by ID | `LinkedHashMap<String, LibraryMaterial>` | `MaterialsAggregate` |
 | Members, by ID | `LinkedHashMap<String, Member>` | `MembersAggregate` |
 | Loans, by ID | `LinkedHashMap<String, Loan>` | `LoansAggregate` |
-| Open loans, by member and material | `HashMap<LoanKey, Loan>` | `LibraryDataBase` |
+| Open loans, by material ID | `HashMap<String, Loan>` | `LibraryDataBase` |
 | Reservation queue of a material | `ArrayDeque<Reservation>` | `LibraryMaterial` |
 | A member's loans and reservations | `ArrayList` | `Member` |
 | Observers | `ArrayList<LibraryObserver>` | `LibraryController` |
@@ -323,7 +322,7 @@ The price is a little extra memory for the links that record the order.
 
 ### `HashMap` for open loans
 
-A return only knows the member and the material, so `LoanKey` combines both IDs into one key and the open loan is found in O(1). `LoanKey` overrides `equals` and `hashCode`, so a new key with the same two IDs finds the same loan. The order doesn't matter, because this map is never listed.
+A material is on loan to one member at a time, so its ID is enough to find the open loan in O(1). The loan holds the borrower's ID, which is checked so that only the borrower can return the material. The order doesn't matter, because this map is never listed.
 
 ### `ArrayDeque` for the reservation queue
 
@@ -385,7 +384,7 @@ Hash map lookups are O(1) on average.
 | List materials or members | O(M) or O(P) | Visiting every item |
 | Search by title | O(M) | Compares each title in turn (times the title length) |
 | Borrow an available material | O(m) | Duplicate check on the member's loan list |
-| Return | O(1) | Hash lookup by `LoanKey` |
+| Return | O(1) | Hash lookup by material ID |
 | Reserve | O(q + r) | Checking the queue and the member's list for a duplicate |
 | Cancel a reservation | O(q + r) | Removing from the queue and the member's list |
 | Take a held material | O(q + r + m) | Removing the reservation, then creating the loan |
@@ -415,7 +414,7 @@ All classes are in `src/`. The repository holds only this README, the source fil
 | --- | --- |
 | Entry point | `Main` |
 | MVC | `LibraryModel`, `LibraryView`, `LibraryController` |
-| Domain | `LibraryMaterial`, `Member`, `Loan`, `LoanKey`, `Reservation`, `LibraryEvent`, `EventType`, `States` |
+| Domain | `LibraryMaterial`, `Member`, `Loan`, `Reservation`, `LibraryEvent`, `EventType`, `States` |
 | State | `MaterialState`, `Available`, `Borrowed`, `Reserved` |
 | Observer | `LibrarySubject`, `LibraryObserver`, `LibraryMemberNotice`, `LibraryActivityLog` |
 | Borrowing policies | `BorrowingPolicy`, `StudentBorrowingPolicy`, `StaffBorrowingPolicy`, `BorrowingPolicyFactory` |

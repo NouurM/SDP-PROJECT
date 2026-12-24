@@ -47,10 +47,9 @@ LibraryEvent event =new LibraryEvent(EventType.RETURN_ERROR,member,this.libraryM
     LocalDateTime now = LocalDateTime.now();
     // when creating loan a loan id is automatically created for the loan
     Loan loan = new Loan(now,now.plusDays(30),member,this.libraryMaterial,"borrowed");
-    LoanKey loanKey= new LoanKey(member.getId(),this.libraryMaterial.getId());
     // use the automatically created loan to store the loan in database
     database.insertLoan(loan);
-    database.insertActiveLoan(loanKey, loan);
+    database.insertActiveLoan(loan);
     this.libraryMaterial.setState(new Borrowed(this.libraryMaterial));
     this.libraryMaterial.setStateEnum(States.Borrowed);
 return new LibraryEvent(EventType.RESERVATION_FULFILLED,member,this.libraryMaterial,"reservation fullfilled and material with id"+this.libraryMaterial.getId()+"is borrowed sucessfully.");

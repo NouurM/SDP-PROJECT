@@ -15,7 +15,7 @@ public class Borrowed implements MaterialState {
 
     @Override
     public LibraryEvent borrowMaterial(Member member) {
-        if(LibraryDataBase.getDB().isInActiveLoans(new LoanKey(member.getId(),libraryMaterial.getId()))){
+        if(LibraryDataBase.getDB().isInActiveLoans(member.getId(),libraryMaterial.getId())){
             // if the borrower wants to double borrow the same book     INVALID OPERATION
             return new LibraryEvent(EventType.BORROW_ERROR,member,this.libraryMaterial,"you already borrowed material with id"+this.libraryMaterial.getId());
         }
@@ -32,11 +32,10 @@ public class Borrowed implements MaterialState {
 
     @Override
     public LibraryEvent returnMaterial(Member member) {
-        if(LibraryDataBase.getDB().isInActiveLoans(new LoanKey(member.getId(),libraryMaterial.getId()))){
+        if(LibraryDataBase.getDB().isInActiveLoans(member.getId(),libraryMaterial.getId())){
         // the member want to return the book he borrowed
        LibraryDataBase database=LibraryDataBase.getDB();
-       LoanKey loankey=new LoanKey(member.getId(),this.libraryMaterial.getId());
-       database.removeActiveLoan(loankey);
+       database.removeActiveLoan(member.getId(),this.libraryMaterial.getId());
        if(this.libraryMaterial.isQueueEmpty()){ // if queue empty then return to the available state (so reservers)
            this.libraryMaterial.setState(new Available(this.libraryMaterial));
            this.libraryMaterial.setStateEnum(States.Available);

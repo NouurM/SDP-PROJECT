@@ -12,7 +12,7 @@ public class LibraryDataBase {
     private final MaterialsAggregate materials;
     private final MembersAggregate members;
     private final LoansAggregate loans;
-    private final Map<LoanKey, Loan> activeLoans;
+    private final Map<String, Loan> activeLoans; // by material id: a material has one open loan at most
 
     private LibraryDataBase() {
         materials = new MaterialsAggregate();
@@ -93,26 +93,28 @@ public class LibraryDataBase {
     }
 
     // ---------- active loans ----------
-    // Restored from the supplied LibraryDatabase: the loans that are still open, found by LoanKey.
+    // Restored from the supplied LibraryDatabase: the loans that are still open.
     // Every loan, open or returned, also stays in the loans aggregate as history.
 
-    public void insertActiveLoan(LoanKey loanKey, Loan loan) {
-        if (!activeLoans.containsKey(loanKey)) {
-            activeLoans.put(loanKey, loan);
+    public void insertActiveLoan(Loan loan) {
+        if (!activeLoans.containsKey(loan.getBorrowedId())) {
+            activeLoans.put(loan.getBorrowedId(), loan);
         }
     }
 
-    public boolean isInActiveLoans(LoanKey loanKey) {
-        return activeLoans.containsKey(loanKey);
+    // true only when this member is the one who has the material
+    public boolean isInActiveLoans(String memberId, String materialId) {
+        Loan loan = activeLoans.get(materialId);
+        return loan != null && loan.getBorrowerId().equals(memberId);
     }
 
     // The restored Borrowed state only calls this method when a material comes back, so the rest of
     // what a return means in our system (loan status, member's loan count) is done here.
-    public void removeActiveLoan(LoanKey loanKey) {
-        Loan loan = activeLoans.remove(loanKey);
-        if (loan == null) {
+    public void removeActiveLoan(String memberId, String materialId) {
+        if (!isInActiveLoans(memberId, materialId)) {
             return;
         }
+        Loan loan = activeLoans.remove(materialId);
         loan.setStatus("returned");
         Member borrower = members.getMember(loan.getBorrowerId());
         if (borrower != null) {
