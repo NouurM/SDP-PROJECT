@@ -4,12 +4,12 @@ public enum EventType {
     MEMBER_REGISTERED,
     POLICY_ATTACHED,
 
-    // Loan events
-    MATERIAL_BORROWED,
-    MATERIAL_RETURNED,
+    // Loan events (spelled the way the restored state classes use them)
+    Material_BORROWED,
+    Material_RETURNED,
 
     // Reservation events
-    MATERIAL_RESERVED,
+    Material_RESERVED,
     RESERVATION_CANCELLED,
     RESERVATION_FULFILLED,
 

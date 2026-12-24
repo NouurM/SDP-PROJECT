@@ -1,46 +1,55 @@
-import java.time.LocalDateTime;
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+ */
 
 /**
- * One borrowing of one material by one member.
  *
  * @author nouur_mohaamed
  */
+import java.time.LocalDateTime;
+
 public class Loan {
-    public static final int LOAN_DAYS = 30; // how long a member may keep a material
+    private String loanId;
+    private LocalDateTime borrowDate;
+    private LocalDateTime dueDate;
+    private String borrowerId;
+    private String borrowedId;
+    private String status;
+    private static int loanIdIterator=0;
 
-    private static int loanIdCounter = 0;
-
-    private final String loanId;
-    private final LocalDateTime borrowDate;
-    private final LocalDateTime dueDate;
-    private final String borrowerId;
-    private final String borrowedId;
-    private LoanStatus status;
-
-    // Starts a loan now, due in LOAN_DAYS days, and records it on the member and the material.
-    public Loan(Member member, LibraryMaterial material) {
+    // The supplied state classes pass the member and the material themselves, not their ids.
+    public Loan(LocalDateTime borrowDate, LocalDateTime dueDate, Member borrower, LibraryMaterial borrowed, String status) {
         this.loanId = generateLoanId();
-        this.borrowDate = LocalDateTime.now();
-        this.dueDate = borrowDate.plusDays(LOAN_DAYS);
-        this.borrowerId = member.getId();
-        this.borrowedId = material.getId();
-        this.status = LoanStatus.BORROWED;
-        member.addMemberLoan(this);
-        material.addMaterialLoan(this);
+        this.borrowDate = borrowDate;
+        this.dueDate = dueDate;
+        this.borrowerId = borrower.getId();
+        this.borrowedId = borrowed.getId();
+        this.status = status;
+        borrower.addMemberLoan(this); // Added: counts the loan, which Member.canBorrow relies on
     }
-
-    private static String generateLoanId() {
-        loanIdCounter++;
-        return String.format("Loan%03d", loanIdCounter);
+        private String generateLoanId(){
+        loanIdIterator++;
+       if(loanIdIterator<10){
+         return "Loan00"+loanIdIterator;  
+       }
+       else if(loanIdIterator<100){
+           return "Loan0"+loanIdIterator;  
+       }
+       else{
+           return "Loan"+loanIdIterator;  
+       }
     }
 
     public String getLoanId() {
         return loanId;
     }
 
+
     public LocalDateTime getBorrowDate() {
         return borrowDate;
     }
+
 
     public LocalDateTime getDueDate() {
         return dueDate;
@@ -50,26 +59,27 @@ public class Loan {
         return borrowerId;
     }
 
-    // The id of the borrowed material.
     public String getBorrowedId() {
         return borrowedId;
     }
 
-    public LoanStatus getStatus() {
+    public String getStatus() {
         return status;
     }
 
-    public boolean isActive() {
-        return status == LoanStatus.BORROWED;
-    }
-
-    public void markReturned() {
-        this.status = LoanStatus.RETURNED;
+    public void setStatus(String status) {
+        this.status = status;
     }
 
     @Override
     public String toString() {
-        return "Loan{loanId='" + loanId + "', borrowDate=" + borrowDate + ", dueDate=" + dueDate
-                + ", borrowerId='" + borrowerId + "', borrowedId='" + borrowedId + "', status=" + status + "}";
+        return "Loan{" +
+                "loanId='" + loanId + '\'' +
+                ", borrowDate=" + borrowDate +
+                ", dueDate=" + dueDate +
+                ", borrowerId='" + borrowerId + '\'' +
+                ", borrowedId='" + borrowedId + '\'' +
+                ", status='" + status + '\'' +
+                '}';
     }
 }

@@ -1,4 +1,6 @@
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * The single store for materials, members and loans (Singleton).
@@ -10,11 +12,13 @@ public class LibraryDataBase {
     private final MaterialsAggregate materials;
     private final MembersAggregate members;
     private final LoansAggregate loans;
+    private final Map<LoanKey, Loan> activeLoans;
 
     private LibraryDataBase() {
         materials = new MaterialsAggregate();
         members = new MembersAggregate();
         loans = new LoansAggregate();
+        activeLoans = new HashMap<>();
     }
 
     public static synchronized LibraryDataBase getDB() {
@@ -89,41 +93,32 @@ public class LibraryDataBase {
     }
 
     // ---------- active loans ----------
-    // A loan is never removed: returning it changes its status to RETURNED.
-    // So the active loans are the loans in the aggregate whose status is BORROWED.
+    // Restored from the supplied LibraryDatabase: the loans that are still open, found by LoanKey.
+    // Every loan, open or returned, also stays in the loans aggregate as history.
 
-    public Loan getActiveLoan(Member borrower, LibraryMaterial material) {
-        if (borrower == null || material == null) {
-            return null;
+    public void insertActiveLoan(LoanKey loanKey, Loan loan) {
+        if (!activeLoans.containsKey(loanKey)) {
+            activeLoans.put(loanKey, loan);
         }
-        Iterator iterator = createLoansIterator();
-        while (iterator.hasNext()) {
-            Loan loan = (Loan) iterator.Next();
-            if (isActive(loan)
-                    && loan.getBorrowerId().equals(borrower.getId())
-                    && loan.getBorrowedId().equals(material.getId())) {
-                return loan;
-            }
-        }
-        return null;
     }
 
-    public boolean isInActiveLoans(Member borrower, LibraryMaterial material) {
-        return getActiveLoan(borrower, material) != null;
+    public boolean isInActiveLoans(LoanKey loanKey) {
+        return activeLoans.containsKey(loanKey);
     }
 
-    public void removeActiveLoan(Loan loan) {
-        if (loan == null || !isActive(loan)) {
+    // The restored Borrowed state only calls this method when a material comes back, so the rest of
+    // what a return means in our system (loan status, member's loan count) is done here.
+    public void removeActiveLoan(LoanKey loanKey) {
+        Loan loan = activeLoans.remove(loanKey);
+        if (loan == null) {
             return;
         }
-        loan.markReturned();
+        loan.setStatus("returned");
         Member borrower = members.getMember(loan.getBorrowerId());
         if (borrower != null) {
             borrower.decrementCurrentLoanNum();
         }
     }
-
-
 
     // Every loan the member ever had, active or returned.
     public ArrayList<Loan> getAllMemberLoans(Member member) {
@@ -139,9 +134,5 @@ public class LibraryDataBase {
             }
         }
         return memberLoans;
-    }
-
-    private boolean isActive(Loan loan) {
-        return loan != null && loan.isActive();
     }
 }

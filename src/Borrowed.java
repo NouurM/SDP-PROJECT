@@ -1,99 +1,87 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+ */
+
 /**
- * The material is out on loan: only its borrower can return it, and others can join the queue.
  *
  * @author nouur_mohaamed
  */
 public class Borrowed implements MaterialState {
-    private final LibraryMaterial libraryMaterial;
-
-    public Borrowed(LibraryMaterial libraryMaterial) {
-        this.libraryMaterial = libraryMaterial;
+    private LibraryMaterial libraryMaterial;
+    public Borrowed(LibraryMaterial libraryMaterial){
+        this.libraryMaterial=libraryMaterial;
     }
 
     @Override
     public LibraryEvent borrowMaterial(Member member) {
-        String id = libraryMaterial.getId();
-        if (LibraryDataBase.getDB().isInActiveLoans(member, libraryMaterial)) {
-            return new LibraryEvent(EventType.BORROW_ERROR, member, libraryMaterial,
-                    String.format("%s already has %s on loan.", member.getName(), id));
+        if(LibraryDataBase.getDB().isInActiveLoans(new LoanKey(member.getId(),libraryMaterial.getId()))){
+            // if the borrower wants to double borrow the same book     INVALID OPERATION
+            return new LibraryEvent(EventType.BORROW_ERROR,member,this.libraryMaterial,"you already borrowed material with id"+this.libraryMaterial.getId());
         }
-        if (libraryMaterial.isReserver(member)) {
-            return new LibraryEvent(EventType.BORROW_ERROR, member, libraryMaterial,
-                    String.format("%s is on loan. %s already reserved it and will be offered it when it comes back.",
-                            id, member.getName()));
+        if(this.libraryMaterial.isReserver(member)){
+            // if the reserver wants to borrow the book he already reserved     INVALID OPERATION
+            return new LibraryEvent(EventType.BORROW_ERROR,member,this.libraryMaterial,"you already reserved material with id"+this.libraryMaterial.getId()+". we'll let you know once it's available");
+
         }
-        return new LibraryEvent(EventType.BORROW_ERROR, member, libraryMaterial,
-                String.format("%s is on loan. Reserve it to join the queue.", id));
-    }
+        else{
+            // a member wants to borrow an unavailable book
+           return new LibraryEvent(EventType.BORROW_ERROR,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"is unAvailable.");
+
+        }}
 
     @Override
     public LibraryEvent returnMaterial(Member member) {
-        LibraryDataBase database = LibraryDataBase.getDB();
-        Loan loan = database.getActiveLoan(member, libraryMaterial);
-        if (loan == null) {
-            return new LibraryEvent(EventType.RETURN_ERROR, member, libraryMaterial,
-                    String.format("%s doesn't have %s on loan.", member.getName(), libraryMaterial.getId()));
+        if(LibraryDataBase.getDB().isInActiveLoans(new LoanKey(member.getId(),libraryMaterial.getId()))){
+        // the member want to return the book he borrowed
+       LibraryDataBase database=LibraryDataBase.getDB();
+       LoanKey loankey=new LoanKey(member.getId(),this.libraryMaterial.getId());
+       database.removeActiveLoan(loankey);
+       if(this.libraryMaterial.isQueueEmpty()){ // if queue empty then return to the available state (so reservers)
+           this.libraryMaterial.setState(new Available(this.libraryMaterial));
+           this.libraryMaterial.setStateEnum(States.Available);
+       }
+       else{
+          this.libraryMaterial.setState(new Reserved(this.libraryMaterial)); 
+          this.libraryMaterial.setStateEnum(States.Reserved);
+       }
+       LibraryEvent event= new LibraryEvent(EventType.Material_RETURNED,member,this.libraryMaterial,"material with id "+this.libraryMaterial.getId()+" was returned successfuly.");
+       return event;
         }
-        database.removeActiveLoan(loan);
-        libraryMaterial.removeMaterialLoan(); // the material has no open loan now
-        if (libraryMaterial.getNextReservation() == null) {
-            libraryMaterial.setState(new Available(libraryMaterial));
-        } else {
-            libraryMaterial.setState(new Reserved(libraryMaterial)); // held for the first member in the queue
+        else {
+            // a member want to return a book he didn't borrow      INVALID OPERATION
+            return new LibraryEvent(EventType.RETURN_ERROR,member,this.libraryMaterial,"material with id "+this.libraryMaterial.getId()+" can't be returned if not borrowed first.");
         }
-        return new LibraryEvent(EventType.MATERIAL_RETURNED, member, libraryMaterial,
-                String.format("%s returned %s.", member.getName(), libraryMaterial.getId()));
-    }
-
-    @Override
-    public LibraryEvent reserveMaterial(Member member) {
-        String id = libraryMaterial.getId();
-        if (LibraryDataBase.getDB().isInActiveLoans(member, libraryMaterial)) {
-            // the current borrower can't reserve the material they already hold
-            return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                    String.format("%s already has %s on loan, so they can't reserve it.", member.getName(), id));
-        }
-        if (libraryMaterial.isReserver(member)) {
-            // a member can't reserve the same material twice
-            return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                    String.format("%s already reserved %s.", member.getName(), id));
-        }
-        Reservation reservation = new Reservation(member, libraryMaterial);
-        libraryMaterial.addReservation(reservation);
-        member.addMemberReservation(reservation);
-        return new LibraryEvent(EventType.MATERIAL_RESERVED, member, libraryMaterial,
-                String.format("%s reserved %s. Place in queue: %d.",
-                        member.getName(), id, libraryMaterial.getReservationCount()));
     }
 
     @Override
     public LibraryEvent completeReservation(Member member) {
-        String id = libraryMaterial.getId();
-        if (libraryMaterial.isReserver(member)) {
-            return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                    String.format("%s is still on loan, so the reservation can't be completed yet.", id));
+        if(this.libraryMaterial.isReserver(member)){
+            return new LibraryEvent(EventType.RESERVATION_ERROR,member,this.libraryMaterial,"can't complete reservation,material with id"+this.libraryMaterial.getId()+"is still borrowed");
+                   
         }
-        return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                String.format("%s has no reservation of %s to complete.", member.getName(), id));
+        else{
+            return new LibraryEvent(EventType.RESERVATION_ERROR,member,this.libraryMaterial,"there's no reservation of material with id"+this.libraryMaterial.getId()+"to complete");
+                    
+        }
     }
 
-    // Cancelling while the material is still on loan: the member just leaves the queue.
     @Override
     public LibraryEvent declineReservation(Member member) {
-        String id = libraryMaterial.getId();
-        if (!libraryMaterial.isReserver(member)) {
-            return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                    String.format("%s has no reservation of %s to cancel.", member.getName(), id));
-        }
-        Reservation reservation = new Reservation(member, libraryMaterial);
-        libraryMaterial.removeReservation(reservation);
-        member.removeMemberReservation(reservation);
-        return new LibraryEvent(EventType.RESERVATION_CANCELLED, member, libraryMaterial,
-                String.format("%s cancelled their reservation of %s.", member.getName(), id));
-    }
+ if(this.libraryMaterial.isReserver(member)){
+     this.libraryMaterial.removeReservation(new Reservation(member.getId(),this.libraryMaterial.getId()));
+     return new LibraryEvent(EventType.RESERVATION_CANCELLED,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"'s reservation was cancelled successfuly"); }
+        else{
+            return new LibraryEvent(EventType.RESERVATION_ERROR,member,this.libraryMaterial,"there's no reservation of material with id"+this.libraryMaterial.getId()+"to cancel");
+                    
+        } }
 
     @Override
-    public States getStateEnum() {
-        return States.Borrowed;
+    public LibraryEvent ReserveMaterial(Member member) {
+Reservation reservation = new Reservation(member.getId(),this.libraryMaterial.getId());
+this.libraryMaterial.addReservation(reservation);
+LibraryEvent event = new LibraryEvent(EventType.Material_RESERVED,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"is reserved sucessfully");
+return event;
     }
+
 }

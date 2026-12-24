@@ -92,10 +92,16 @@ public class LibraryController implements LibrarySubject {
     //   Asks the model for the member whose reservation is next. It returns null if nobody is waiting.
     public Member getMemberHoldingFor(String materialId) {
         LibraryMaterial material = getMaterial(materialId, false);
-        if (material == null || material.getStateEnum() != States.RESERVED) {
+        if (material == null || material.getStateEnum() != States.Reserved) {
             return null;
         }
         return model.getTheNextReserver(material);
+    }
+
+    public boolean hasReservation(String memberId, String materialId) {
+        Member member = getMember(memberId, false);
+        LibraryMaterial material = getMaterial(materialId, false);
+        return member != null && material != null && material.isReserver(member);
     }
 
     // ---------- actions: each one produces an event for the observers ----------
