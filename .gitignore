@@ -1,4 +1,7 @@
-.idea/
-out/
-*.class
-*.iml
+# Only the README and the source files go into the repository.
+*
+!/.gitignore
+!/README.md
+!/src/
+!/src/**/
+!/src/**/*.java

@@ -20,7 +20,7 @@ The project was built to practise **software design patterns**. This document ex
 
 You need Java 17 or later.
 
-**IntelliJ:** open the project and run `Main`.
+**IntelliJ:** open the project folder, mark `src` as the sources root if it isn't already, and run `Main`.
 
 **Terminal**, from the project folder:
 
@@ -58,7 +58,7 @@ Type a menu number and press Enter. IDs are not case-sensitive, so `member001` w
 | Reserving | Only a material that is on loan or held can be reserved. A member can't reserve it twice, or reserve a material they already hold. |
 | Queue | Reservations are served first come, first served. |
 | Held material | When a reserved material comes back, it is held for the first member in the queue. Nobody else can borrow it. |
-| Offer | The program asks each waiting member in turn. If all of them decline, the material becomes available again. |
+| Offer | The program asks each waiting member in turn. Any answer other than `yes` or `y` counts as declining. If all of them decline, the material becomes available again. |
 
 ## Architecture at a glance
 
@@ -337,11 +337,11 @@ Hash map lookups are O(1) on average.
 - **Search.** Titles are compared one at a time. A map from normalised title to material would make exact-title search O(1) on average.
 - **No persistence.** Data is lost when the program closes.
 - **One user at a time.** Only `getDB()` is thread-safe.
-- **Limited undo.** Only borrowing and reserving can be undone. Returning, cancelling and completing can change the reservation queue, so undoing them would mean saving the queue first. An undone borrow stays in the member's loans as `RETURNED`.
+- **Limited undo.** Only borrowing and reserving can be undone. Returning, cancelling and completing can change the reservation queue, so undoing them would mean saving the queue first. Adding a material or registering a member can't be undone because there is no operation that removes one. An undone borrow stays in the member's loans as `RETURNED`.
 
 ## Project structure
 
-All classes are in `src/`.
+All classes are in `src/`. The repository holds only this README, the source files and `.gitignore`, which keeps everything else out.
 
 | Group | Files |
 | --- | --- |
