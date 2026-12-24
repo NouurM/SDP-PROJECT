@@ -15,3 +15,4 @@ public class RegisterMemberCommand implements LibraryCommand {
         return controller.registerMember(name, policy);
     }
 }
+// RegisterMember is undone

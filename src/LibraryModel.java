@@ -25,13 +25,6 @@ public class LibraryModel {
         return database.searchMaterial(title);
     }
 
-    public Iterator getMaterialsIterator() {
-        return database.createMaterialsIterator();
-    }
-
-    public Iterator getLoanIterator() {
-        return database.createLoansIterator();
-    }
 
     public List<LibraryMaterial> listMaterials() {
         List<LibraryMaterial> result = new ArrayList<>();

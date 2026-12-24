@@ -40,6 +40,18 @@ public class Main {
         runMenu();
     }
 
+    // ---------- input helper ----------
+
+    // Shows the prompt and reads one line; returns null when input has ended.
+    private static String ask(String prompt) {
+        view.showPrompt(prompt); // print the question :
+        if (!in.hasNextLine()) { // Waits until you click enter check if there is something written
+            view.newLine(); // give him new empty line
+            return null; // Return null
+        }
+        return in.nextLine(); // return the user input
+    }
+
     private static void runMenu() {
         view.showWelcome();
         while (true) {
@@ -72,12 +84,6 @@ public class Main {
 
     // ---------- materials ----------
 
-    private static void searchItem() {
-        String title = ask("Title to search for");
-        if (title == null) return;
-        controller.searchItem(title);
-    }
-
     private static void addMaterial() {
         String title = ask("Title");
         if (title == null) return;
@@ -85,6 +91,13 @@ public class Main {
         if (type == null) return;
         invoker.execute(new AddMaterialCommand(controller, title, type));
     }
+
+    private static void searchItem() {
+        String title = ask("Title to search for");
+        if (title == null) return;
+        controller.searchItem(title);
+    }
+
 
     // ---------- members ----------
 
@@ -174,15 +187,4 @@ public class Main {
         }
     }
 
-    // ---------- input helper ----------
-
-    // Shows the prompt and reads one line; returns null when input has ended.
-    private static String ask(String prompt) {
-        view.showPrompt(prompt);
-        if (!in.hasNextLine()) {
-            view.newLine();
-            return null;
-        }
-        return in.nextLine();
-    }
 }

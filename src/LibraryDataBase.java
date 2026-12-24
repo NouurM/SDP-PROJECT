@@ -44,7 +44,6 @@ public class LibraryDataBase {
         loans.insertLoans(loan);
     }
 
-    // ---------- lookups by id ----------
 
     public LibraryMaterial getMaterial(String materialId) {
         return materials.getMaterial(materialId);
@@ -54,21 +53,7 @@ public class LibraryDataBase {
         return members.getMember(memberId);
     }
 
-    public Loan getLoan(String loanId) {
-        return loans.getLoan(loanId);
-    }
 
-    public boolean materialExists(String materialId) {
-        return materials.materialExists(materialId);
-    }
-
-    public boolean memberExists(String memberId) {
-        return members.memberExists(memberId);
-    }
-
-    public boolean loanExists(String loanId) {
-        return loans.loanExists(loanId);
-    }
 
     // ---------- iterators ----------
 
@@ -138,17 +123,7 @@ public class LibraryDataBase {
         }
     }
 
-    public ArrayList<Loan> listActiveLoans() {
-        ArrayList<Loan> activeLoanList = new ArrayList<>();
-        Iterator iterator = createLoansIterator();
-        while (iterator.hasNext()) {
-            Loan loan = (Loan) iterator.Next();
-            if (isActive(loan)) {
-                activeLoanList.add(loan);
-            }
-        }
-        return activeLoanList;
-    }
+
 
     // Every loan the member ever had, active or returned.
     public ArrayList<Loan> getAllMemberLoans(Member member) {

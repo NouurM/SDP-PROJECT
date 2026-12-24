@@ -8,7 +8,7 @@ public class BorrowMaterialCommand extends MaterialCommand {
     @Override
     public LibraryEvent execute() {
         LibraryEvent event = controller.borrowMaterial(memberId, materialId);
-        usedReservation = event.getEventType() == EventType.RESERVATION_FULFILLED;
+        usedReservation = event.getEventType() == EventType.RESERVATION_FULFILLED; // True is reservation is fullfiled
         return event;
     }
 

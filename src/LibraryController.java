@@ -40,16 +40,18 @@ public class LibraryController implements LibrarySubject {
         }
     }
 
-    public void setEvent(LibraryEvent event) {
+    // Saves the event, tells the observers, and hands it back to the caller.
+    public LibraryEvent setEvent(LibraryEvent event) {
         this.currentEvent = event;
         notifyObservers();
+        return event;
     }
 
-    public LibraryEvent getCurrentEvent() {
-        return currentEvent;
-    }
+//    public LibraryEvent getCurrentEvent() {
+//        return currentEvent;
+//    }
 
-    // ---------- queries: these fetch data and hand it to the view ----------
+    // ---------- queries:  fetch data and hand it to the view ----------
 
     public void showMaterials() {
         view.showMaterials(model.listMaterials());
@@ -70,12 +72,12 @@ public class LibraryController implements LibrarySubject {
 
     // The member's loans, active and returned; an unknown member only raises an error event.
     public void showLoans(String memberId) {
-        Member member = findMember(memberId);
+        Member member = getMember(memberId, true);
         if (member == null) return;
         List<Loan> loans = model.listLoans(member);
         Map<String, String> titles = new HashMap<>();
         for (Loan loan : loans) {
-            LibraryMaterial material = getMaterial(loan.getBorrowedId());
+            LibraryMaterial material = getMaterial(loan.getBorrowedId(), false);
             if (material != null) {
                 titles.put(loan.getBorrowedId(), material.getTitle());
             }
@@ -87,17 +89,9 @@ public class LibraryController implements LibrarySubject {
         view.showActivityLog(model.listEvents());
     }
 
-    public Member getMember(String memberId) {
-        return isBlank(memberId) ? null : model.getMember(normalizeId(memberId));
-    }
-
-    public LibraryMaterial getMaterial(String materialId) {
-        return isBlank(materialId) ? null : model.getMaterial(normalizeId(materialId));
-    }
-
-    // The member a returned material is being held for, or null when it isn't held for anyone.
+    //   Asks the model for the member whose reservation is next. It returns null if nobody is waiting.
     public Member getMemberHoldingFor(String materialId) {
-        LibraryMaterial material = getMaterial(materialId);
+        LibraryMaterial material = getMaterial(materialId, false);
         if (material == null || material.getStateEnum() != States.RESERVED) {
             return null;
         }
@@ -108,93 +102,85 @@ public class LibraryController implements LibrarySubject {
 
     public LibraryEvent addMaterial(String title, String type) {
         if (isBlank(title) || isBlank(type)) {
-            return report(EventType.INPUT_ERROR, "A material needs a title and a type.");
+            return setEvent(new LibraryEvent(EventType.INPUT_ERROR, null, "A material needs a title and a type."));
         }
-        return publish(model.addMaterial(title.trim(), type.trim()));
+        return setEvent(model.addMaterial(title.trim(), type.trim()));
     }
 
     // policy is "student" or "staff"; the model's factory makes the matching object
     public LibraryEvent registerMember(String name, String policy) {
         if (isBlank(name)) {
-            return report(EventType.REGISTRATION_ERROR, "A member needs a name.");
+            return setEvent(new LibraryEvent(EventType.REGISTRATION_ERROR, null, "A member needs a name."));
         }
         if (isBlank(policy)) {
-            return report(EventType.REGISTRATION_ERROR, "Choose a category: student or staff.");
+            return setEvent(new LibraryEvent(EventType.REGISTRATION_ERROR, null, "Choose a category: student or staff."));
         }
-        return publish(model.registerMember(name.trim(), policy));
+        return setEvent(model.registerMember(name.trim(), policy));
     }
 
     public LibraryEvent attachPolicy(String memberId, String policy) {
-        Member member = findMember(memberId);
+        Member member = getMember(memberId, true);
         if (member == null) return currentEvent;
-        return publish(model.attachPolicy(member, policy == null ? "" : policy));
+        return setEvent(model.attachPolicy(member, policy == null ? "" : policy));
     }
 
     public LibraryEvent borrowMaterial(String memberId, String materialId) {
-        Member member = findMember(memberId);
+        Member member = getMember(memberId, true);
         if (member == null) return currentEvent;
-        LibraryMaterial material = findMaterial(materialId);
+        LibraryMaterial material = getMaterial(materialId, true);
         if (material == null) return currentEvent;
-        return publish(model.borrowMaterial(member, material));
+        return setEvent(model.borrowMaterial(member, material));
     }
 
     public LibraryEvent returnMaterial(String memberId, String materialId) {
-        Member member = findMember(memberId);
+        Member member = getMember(memberId, true);
         if (member == null) return currentEvent;
-        LibraryMaterial material = findMaterial(materialId);
+        LibraryMaterial material = getMaterial(materialId, true);
         if (material == null) return currentEvent;
-        return publish(model.returnMaterial(member, material));
+        return setEvent(model.returnMaterial(member, material));
     }
 
     public LibraryEvent requestReservation(String memberId, String materialId) {
-        Member member = findMember(memberId);
+        Member member = getMember(memberId, true);
         if (member == null) return currentEvent;
-        LibraryMaterial material = findMaterial(materialId);
+        LibraryMaterial material = getMaterial(materialId, true);
         if (material == null) return currentEvent;
-        return publish(model.requestReservation(member, material));
+        return setEvent(model.requestReservation(member, material));
     }
 
     public LibraryEvent cancelReservation(String memberId, String materialId) {
-        Member member = findMember(memberId);
+        Member member = getMember(memberId, true);
         if (member == null) return currentEvent;
-        LibraryMaterial material = findMaterial(materialId);
+        LibraryMaterial material = getMaterial(materialId, true);
         if (material == null) return currentEvent;
-        return publish(model.cancelReservation(member, material));
+        return setEvent(model.cancelReservation(member, material));
     }
 
     public LibraryEvent completeReservation(String memberId, String materialId) {
-        Member member = findMember(memberId);
+        Member member = getMember(memberId, true);
         if (member == null) return currentEvent;
-        LibraryMaterial material = findMaterial(materialId);
+        LibraryMaterial material = getMaterial(materialId, true);
         if (material == null) return currentEvent;
-        return publish(model.completeReservation(member, material));
+        return setEvent(model.completeReservation(member, material));
     }
 
     // ---------- helpers ----------
 
-    private Member findMember(String memberId) {
+    // reportError (here and in getMaterial): true when the user typed the ID, false for a quiet lookup.
+    private Member getMember(String memberId, boolean reportError) {
         Member member = isBlank(memberId) ? null : model.getMember(normalizeId(memberId));
-        if (member == null) {
-            report(EventType.INPUT_ERROR, String.format("No member with ID \"%s\".", memberId == null ? "" : memberId.trim()));
+        if (member == null && reportError) {
+            setEvent(new LibraryEvent(EventType.INPUT_ERROR, null, String.format("No member with ID \"%s\".", memberId == null ? "" : memberId.trim())));
         }
         return member;
     }
 
-    private LibraryMaterial findMaterial(String materialId) {
+    private LibraryMaterial getMaterial(String materialId, boolean reportError) {
         LibraryMaterial material = isBlank(materialId) ? null : model.getMaterial(normalizeId(materialId));
-        if (material == null) {
-            report(EventType.INPUT_ERROR, String.format("No material with ID \"%s\".", materialId == null ? "" : materialId.trim()));
+        if (material == null && reportError) {
+            setEvent(new LibraryEvent(EventType.INPUT_ERROR, null, String.format("No material with ID \"%s\".", materialId == null ? "" : materialId.trim())));
         }
         return material;
-    }
-
-    private LibraryEvent publish(LibraryEvent event) {
-        setEvent(event);
-        return event;
-    }
-
-    private LibraryEvent report(EventType type, String message) {
-        return publish(new LibraryEvent(type, null, message));
     }
 
     // IDs are stored as "Member001" / "Material006"; accept "member001", "MATERIAL006", " Member001 ".

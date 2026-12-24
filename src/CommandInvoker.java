@@ -18,10 +18,10 @@ public class CommandInvoker {
         return !history.isEmpty() && history.peek().canUndo();
     }
 
-    /** Undoes the latest command and takes it off the stack. Call it only when canUndo() is true. */
+    /** Undoes the latest command and takes it off the stack.*/
     public LibraryEvent undo() {
         LibraryEvent event = history.element().undo();
-        if (!event.isError()) {
+        if (!event.isError()) { // If it's a successful reverse operation
             history.pop();
         }
         return event;
