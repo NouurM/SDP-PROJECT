@@ -52,7 +52,8 @@ public class LibraryModel {
     // ---------- materials ----------
 
     public LibraryEvent addMaterial(String title, String type) {
-        LibraryMaterial material = new LibraryMaterial(title, type);
+        // the restored constructor takes an id but ignores it and generates its own
+        LibraryMaterial material = new LibraryMaterial(null, title, type);
         database.insertMaterial(material);
         return new LibraryEvent(EventType.MATERIAL_ADDED, null, material,
                 String.format("Added %s: \"%s\" (%s).", material.getId(), title, type));
@@ -102,6 +103,8 @@ public class LibraryModel {
     }
 
     // ---------- reservations ----------
+    // The restored state classes only change the material's queue. The member's own list of
+    // reservations belongs to our system, so it is kept in step here.
 
     // The member a returned material is being held for, or null when nobody is waiting.
     public Member getTheNextReserver(LibraryMaterial material) {
@@ -113,15 +116,33 @@ public class LibraryModel {
     }
 
     public LibraryEvent requestReservation(Member member, LibraryMaterial material) {
-        return material.reserveMaterial(member);
+        LibraryEvent event = material.ReserveMaterial(member);
+        if (!event.isError()) {
+            member.addMemberReservation(new Reservation(member.getId(), material.getId()));
+        }
+        return event;
     }
 
     public LibraryEvent cancelReservation(Member member, LibraryMaterial material) {
-        return material.declineReservation(member);
+        LibraryEvent event = material.declineReservation(member);
+        if (!event.isError()) {
+            member.removeMemberReservation(new Reservation(member.getId(), material.getId()));
+        }
+        // The restored Reserved state stays Reserved when the last reservation is cancelled, and
+        // nobody can borrow a Reserved material. With no one waiting, put it back on the shelf.
+        if (material.getStateEnum() == States.Reserved && material.isQueueEmpty()) {
+            material.setState(new Available(material));
+            material.setStateEnum(States.Available);
+        }
+        return event;
     }
 
     public LibraryEvent completeReservation(Member member, LibraryMaterial material) {
-        return material.completeReservation(member);
+        LibraryEvent event = material.completeReservation(member);
+        if (!event.isError()) {
+            member.removeMemberReservation(new Reservation(member.getId(), material.getId()));
+        }
+        return event;
     }
 
     // ---------- activity log ----------

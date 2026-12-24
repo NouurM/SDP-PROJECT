@@ -1,13 +1,16 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Interface.java to edit this template
+ */
+
 /**
- * One state of a library material (State pattern). Each operation behaves differently per state.
  *
  * @author nouur_mohaamed
  */
 public interface MaterialState {
-    LibraryEvent borrowMaterial(Member member);
-    LibraryEvent returnMaterial(Member member);
-    LibraryEvent reserveMaterial(Member member);
-    LibraryEvent completeReservation(Member member);
-    LibraryEvent declineReservation(Member member);
-    States getStateEnum(); // which enum value this state stands for
+     public LibraryEvent borrowMaterial(Member member);
+    public LibraryEvent returnMaterial (Member member);
+    public LibraryEvent ReserveMaterial(Member member);
+    public LibraryEvent completeReservation (Member member);
+    public LibraryEvent declineReservation (Member member);
 }

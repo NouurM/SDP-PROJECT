@@ -1,58 +1,55 @@
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
+ */
+
 /**
- * The material is on the shelf: anyone within their loan limit can borrow it.
  *
  * @author nouur_mohaamed
  */
+import java.time.LocalDateTime;
 public class Available implements MaterialState {
-    private final LibraryMaterial libraryMaterial;
-
-    public Available(LibraryMaterial libraryMaterial) {
-        this.libraryMaterial = libraryMaterial;
+    private LibraryMaterial libraryMaterial;
+    public Available(LibraryMaterial libraryMaterial){
+        this.libraryMaterial=libraryMaterial;
     }
 
     @Override
     public LibraryEvent borrowMaterial(Member member) {
-        String id = libraryMaterial.getId();
-        if (!member.canBorrow()) {
-            return new LibraryEvent(EventType.BORROW_ERROR, member, libraryMaterial,
-                    String.format("%s can't borrow %s: they have reached their limit of %d loans.",
-                            member.getName(), id, member.getPolicy().getLoanLimit()));
+        if(member.canBorrow()){
+                 LibraryDataBase database=LibraryDataBase.getDB();
+        LocalDateTime now =LocalDateTime.now();
+        Loan loan= new Loan(now,now.plusDays(30),member,libraryMaterial,"borrowed"); // asume borrow duration 30 days
+        database.insertLoan(loan);
+        database.insertActiveLoan(loan);
+        LibraryEvent event =new LibraryEvent(EventType.Material_BORROWED,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"was borrowed sucessfully");
+        this.libraryMaterial.setState(new Borrowed(libraryMaterial));
+        this.libraryMaterial.setStateEnum(States.Borrowed);
+        return event;   
         }
-        Loan loan = new Loan(member, libraryMaterial);
-        LibraryDataBase.getDB().insertLoan(loan);
-        libraryMaterial.setState(new Borrowed(libraryMaterial));
-        return new LibraryEvent(EventType.MATERIAL_BORROWED, member, libraryMaterial,
-                String.format("%s borrowed %s (\"%s\"). Due back in %d days.",
-                        member.getName(), id, libraryMaterial.getTitle(), Loan.LOAN_DAYS));
+        return new LibraryEvent(EventType.BORROW_ERROR,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"can't be borrowed because you've reached your borrow limit.");
     }
 
     @Override
     public LibraryEvent returnMaterial(Member member) {
-        return new LibraryEvent(EventType.RETURN_ERROR, member, libraryMaterial,
-                String.format("%s is not on loan, so it can't be returned.", libraryMaterial.getId()));
-    }
-
-    @Override
-    public LibraryEvent reserveMaterial(Member member) {
-        return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                String.format("%s is available now, so there's no need to reserve it. Borrow it instead.",
-                        libraryMaterial.getId()));
+        LibraryEvent event =new LibraryEvent(EventType.RETURN_ERROR,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"can't be returned without borrowing it first");
+        return event;
     }
 
     @Override
     public LibraryEvent completeReservation(Member member) {
-        return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                String.format("There's no reservation of %s to complete.", libraryMaterial.getId()));
-    }
+        LibraryEvent event =new LibraryEvent(EventType.RESERVATION_ERROR,member,this.libraryMaterial,"there's no reservation of material with id"+this.libraryMaterial.getId()+"to complete");
+        return event;    }
 
     @Override
     public LibraryEvent declineReservation(Member member) {
-        return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                String.format("There's no reservation of %s to cancel.", libraryMaterial.getId()));
-    }
+LibraryEvent event =new LibraryEvent(EventType.RESERVATION_ERROR,member,this.libraryMaterial,"there's no reservation of material with id"+this.libraryMaterial.getId()+"to cancel");
+        return event;     }
 
     @Override
-    public States getStateEnum() {
-        return States.AVAILABLE;
-    }
+    public LibraryEvent ReserveMaterial(Member member) {
+LibraryEvent event =new LibraryEvent(EventType.RESERVATION_ERROR,member,this.libraryMaterial,"can't reserve material with id"+this.libraryMaterial.getId()+", it's already available");
+        return event;     }
+
+    
 }

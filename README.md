@@ -9,6 +9,7 @@ The project was built to practise **software design patterns**. This document ex
 - [How to run](#how-to-run)
 - [What the system does](#what-the-system-does)
 - [Lending rules](#lending-rules)
+- [Restored lending code](#restored-lending-code)
 - [Architecture at a glance](#architecture-at-a-glance)
 - [Design patterns](#design-patterns)
 - [Data structures](#data-structures)
@@ -52,13 +53,71 @@ Type a menu number and press Enter. IDs are not case-sensitive, so `member001` w
 
 | Rule | Detail |
 | --- | --- |
-| Loan limit | A student can hold 3 materials at once, staff can hold 10. |
+| Loan limit | A student can hold 3 materials at once, staff can hold 10. The limit is checked when borrowing, not when a reservation is completed. |
 | Loan period | 30 days. |
-| History | A returned loan is kept, with status `RETURNED`. |
-| Reserving | Only a material that is on loan or held can be reserved. A member can't reserve it twice, or reserve a material they already hold. |
+| History | A returned loan is kept, with status `returned`. |
+| Reserving | Only a material that is on loan or held can be reserved. Reserving it twice keeps one place in the queue. |
 | Queue | Reservations are served first come, first served. |
-| Held material | When a reserved material comes back, it is held for the first member in the queue. Nobody else can borrow it. |
+| Held material | When a reserved material comes back, it is held and nobody can borrow it directly. The program offers it to the first member in the queue. |
 | Offer | The program asks each waiting member in turn. Any answer other than `yes` or `y` counts as declining. If all of them decline, the material becomes available again. |
+
+## Restored lending code
+
+The borrowing, material, reservation and state logic was restored from the team's original code, written by nouur_mohaamed. The rest of the system (MVC, commands and undo, observers, iterators, policies) stayed as it was and was adapted to fit.
+
+### Where each file came from
+
+There were two sources: four separate files and `librarySystem.zip`. Where they disagreed, the separate files won.
+
+| Restored | Source | Changed from the original |
+| --- | --- | --- |
+| `Available`, `Borrowed`, `Reserved` | Separate files | Only the lines that name the package, the database and `LoanKey` |
+| `States` | Separate file | Only the package line |
+| `MaterialState`, `Reservation` | Zip | Only the package line |
+| `Loan` | Zip | Constructor takes the member and material, and counts the loan on the member |
+| `LibraryMaterial` | Zip | Added the enum value, `isQueueEmpty` and three getters |
+| Active loans in `LibraryDataBase` | Zip (`LibraryDatabase`) | `removeActiveLoan` also closes the loan |
+
+Conflicts settled in favour of the separate files:
+
+- **Loan limit.** `Available` checks `canBorrow()`. The zip version didn't.
+- **After a return.** `Borrowed` goes to `Available` when nobody is waiting. The zip version always went to `Reserved`.
+- **Creating a loan.** The separate files pass the `Member` and `LibraryMaterial` objects. The zip's `Loan` expected their IDs.
+
+### Changes the restored code needed
+
+| Change | Why |
+| --- | --- |
+| Removed `package project;` | Our classes are in the default package, which a named package can't use. |
+| `LibraryDatabase.getdatabase()` became `LibraryDataBase.getDB()` | This is our database. The two names differ only in case, so both files can't exist in one folder on macOS or Windows. |
+| Removed `LoanKey` | We don't need it. A material has one open loan at most, so the material ID is enough to find it. The state classes now pass the member and material IDs directly. |
+| `setStateEnum` and `isQueueEmpty` in `LibraryMaterial` | The separate files call them, but the zip doesn't have them. |
+| `Loan` calls `addMemberLoan` | Nothing in the zip increased the member's loan count, so `canBorrow()` would always be true. |
+
+### What we adapted in our system
+
+| Our file | Change |
+| --- | --- |
+| `LibraryDataBase` | Keeps open loans in a map by material ID instead of scanning all loans. Removing one marks it `returned` and lowers the member's loan count. |
+| `LibraryModel` | Calls `ReserveMaterial`, and keeps each member's own reservation list in step with the queue. |
+| `LibraryModel.cancelReservation` | Puts a held material back to `Available` when the last reservation is cancelled. The restored `Reserved` leaves it held with an empty queue, and nobody could borrow it again. |
+| `EventType` | Uses the original names `Material_BORROWED`, `Material_RETURNED` and `Material_RESERVED`. |
+| `LibraryController` | Uses `States.Reserved`. New `hasReservation` for the reserve command. |
+| `ReserveMaterialCommand` | A repeated reservation can't be undone, because that would cancel the first one. |
+| `BorrowMaterialCommand` | No longer handles a borrow that completes a reservation, because the restored `Reserved` never does that. |
+| `LoanStatus` | Removed. The restored `Loan` keeps its status as text. |
+| `LibraryMaterial` | Our `currentLoan` field is gone. Nothing read it, and the open loans map covers it. |
+
+### What behaves differently now
+
+| Situation | Before | Now |
+| --- | --- | --- |
+| Completing a reservation at the loan limit | Refused | Allowed, so the member goes over the limit |
+| Completing a reservation out of turn | Only the first in the queue | Any member with a reservation. The menu still offers the material in queue order. |
+| Borrowing a held material you reserved | Completed the reservation | Refused. It is only completed through the offer after a return. |
+| Reserving a material you already have on loan | Refused | Allowed |
+| Reserving the same material twice while it is on loan | Refused | Reported as a success, but the queue doesn't change |
+| Messages | Our wording | The original wording |
 
 ## Architecture at a glance
 
@@ -141,9 +200,11 @@ stateDiagram-v2
     Reserved --> Available: last reservation cancelled
 ```
 
+Every transition is made by a state class except the last one, which `LibraryModel` makes (see [Restored lending code](#restored-lending-code)).
+
 **Why we chose it.** All the rules for one situation sit in one class. A new state, such as "under repair", is a new class plus its transitions, not an edit to every method.
 
-`LibraryMaterial` also keeps a `States` enum value for display. `setState` updates the object and the enum together, so they can't disagree.
+`LibraryMaterial` also keeps a `States` enum value for display. Whoever changes the state calls `setState` and `setStateEnum` together, so the two agree.
 
 ### 3. Observer
 
@@ -224,7 +285,7 @@ Lists and searches are not commands, because they change nothing.
 | --- | --- |
 | Reserve | Cancels the reservation |
 | Borrow | Returns the material |
-| Borrow that used the member's own reservation | Can't be undone: returning the material wouldn't give them their place in the queue back |
+| Reserve, when the member was already in the queue | Can't be undone: it would cancel their first reservation |
 | Return, cancel, complete, add, register, change policy | Can't be undone |
 
 Only the top command can be undone. If it can't be, the older ones stay locked, because reversing them out of order could contradict what happened later. An undo goes through the controller like any other action, so it is checked, shown and logged.
@@ -238,13 +299,14 @@ The activity log is separate: `LibraryActivityLog` is an observer that passes ev
 | Materials, by ID | `LinkedHashMap<String, LibraryMaterial>` | `MaterialsAggregate` |
 | Members, by ID | `LinkedHashMap<String, Member>` | `MembersAggregate` |
 | Loans, by ID | `LinkedHashMap<String, Loan>` | `LoansAggregate` |
+| Open loans, by material ID | `HashMap<String, Loan>` | `LibraryDataBase` |
 | Reservation queue of a material | `ArrayDeque<Reservation>` | `LibraryMaterial` |
 | A member's loans and reservations | `ArrayList` | `Member` |
 | Observers | `ArrayList<LibraryObserver>` | `LibraryController` |
 | Activity log | `ArrayList<LibraryEvent>` | `LibraryModel` |
 | Command history (a stack) | `ArrayDeque<LibraryCommand>` | `CommandInvoker` |
 | Titles for the loan table | `HashMap<String, String>` | `LibraryController` |
-| Fixed sets of values | `enum` | `States`, `LoanStatus`, `EventType` |
+| Fixed sets of values | `enum` | `States`, `EventType` |
 
 ### `LinkedHashMap` for materials, members and loans
 
@@ -257,6 +319,10 @@ We look things up by ID and we list them in the order they were created.
 | `ArrayList` | Keeps order, but finding an ID means checking every element, O(n). |
 
 The price is a little extra memory for the links that record the order.
+
+### `HashMap` for open loans
+
+A material is on loan to one member at a time, so its ID is enough to find the open loan in O(1). The loan holds the borrower's ID, which is checked so that only the borrower can return the material. The order doesn't matter, because this map is never listed.
 
 ### `ArrayDeque` for the reservation queue
 
@@ -318,8 +384,8 @@ Hash map lookups are O(1) on average.
 | List materials or members | O(M) or O(P) | Visiting every item |
 | Search by title | O(M) | Compares each title in turn (times the title length) |
 | Borrow an available material | O(m) | Duplicate check on the member's loan list |
-| Return | O(L) | Scanning all loans for the active one |
-| Reserve | O(L + q + r) | Checking the member doesn't already hold or reserve it |
+| Return | O(1) | Hash lookup by material ID |
+| Reserve | O(q + r) | Checking the queue and the member's list for a duplicate |
 | Cancel a reservation | O(q + r) | Removing from the queue and the member's list |
 | Take a held material | O(q + r + m) | Removing the reservation, then creating the loan |
 | See who is next in a queue | O(1) | `peek` |
@@ -327,17 +393,18 @@ Hash map lookups are O(1) on average.
 | Notify observers | O(k) | k observers |
 | Run a command through the invoker | O(1) extra | One call and one push on the stack |
 | Undo a reservation | O(q + r) | Same as cancelling it |
-| Undo a borrow | O(L) | Same as returning the material |
+| Undo a borrow | O(1) | Same as returning the material |
 
 **Space:** O(M + P + L + Q + E), where Q is the total number of reservations and E the number of logged events.
 
 ## Limitations and possible improvements
 
-- **Scanning loans.** Returning, reserving and showing loans search every loan ever made. `LibraryMaterial` already has `currentLoan` and `Member` already has its own loan list; using them, or an index of active loans, would avoid the scan.
+- **Scanning loans.** Showing a member's loans searches every loan ever made. `Member` already has its own loan list; using it would avoid the scan.
+- **Loan limit.** Completing a reservation doesn't check the limit, because the restored `Reserved` doesn't. A `canBorrow()` check there would close the gap.
 - **Search.** Titles are compared one at a time. A map from normalised title to material would make exact-title search O(1) on average.
 - **No persistence.** Data is lost when the program closes.
 - **One user at a time.** Only `getDB()` is thread-safe.
-- **Limited undo.** Only borrowing and reserving can be undone. Returning, cancelling and completing can change the reservation queue, so undoing them would mean saving the queue first. Adding a material or registering a member can't be undone because there is no operation that removes one. An undone borrow stays in the member's loans as `RETURNED`.
+- **Limited undo.** Only borrowing and reserving can be undone. Returning, cancelling and completing can change the reservation queue, so undoing them would mean saving the queue first. Adding a material or registering a member can't be undone because there is no operation that removes one. An undone borrow stays in the member's loans as `returned`.
 
 ## Project structure
 
@@ -347,7 +414,7 @@ All classes are in `src/`. The repository holds only this README, the source fil
 | --- | --- |
 | Entry point | `Main` |
 | MVC | `LibraryModel`, `LibraryView`, `LibraryController` |
-| Domain | `LibraryMaterial`, `Member`, `Loan`, `Reservation`, `LibraryEvent`, `EventType`, `LoanStatus`, `States` |
+| Domain | `LibraryMaterial`, `Member`, `Loan`, `Reservation`, `LibraryEvent`, `EventType`, `States` |
 | State | `MaterialState`, `Available`, `Borrowed`, `Reserved` |
 | Observer | `LibrarySubject`, `LibraryObserver`, `LibraryMemberNotice`, `LibraryActivityLog` |
 | Borrowing policies | `BorrowingPolicy`, `StudentBorrowingPolicy`, `StaffBorrowingPolicy`, `BorrowingPolicyFactory` |

@@ -1,93 +1,72 @@
-/**
- * The material was returned while members were waiting: it is held for the first member in the queue,
- * who either takes it (complete) or passes (decline).
- *
- * @author nouur_mohaamed
+/*
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
+ * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
  */
-public class Reserved implements MaterialState {
-    private final LibraryMaterial libraryMaterial;
 
-    public Reserved(LibraryMaterial libraryMaterial) {
-        this.libraryMaterial = libraryMaterial;
+import java.time.LocalDateTime;
+
+public class Reserved implements MaterialState{
+        private LibraryMaterial libraryMaterial;
+    public Reserved(LibraryMaterial libraryMaterial){
+        this.libraryMaterial=libraryMaterial;
     }
 
     @Override
     public LibraryEvent borrowMaterial(Member member) {
-        if (libraryMaterial.isNextReserver(member)) {
-            return completeReservation(member); // the member it's held for takes it
-        }
-        // nobody else can borrow it while it is held for the next member in the queue
-        return new LibraryEvent(EventType.BORROW_ERROR, member, libraryMaterial,
-                String.format("%s is being held for a member who reserved it.", libraryMaterial.getId()));
-    }
+        // any member can't borrow while it's in a transitioning state "RESERVED STATE", he can only reserve.
+                    LibraryEvent event =new LibraryEvent(EventType.BORROW_ERROR,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"is unavailable");
+                            return event;
 
-    @Override
-    public LibraryEvent returnMaterial(Member member) {
-        return new LibraryEvent(EventType.RETURN_ERROR, member, libraryMaterial,
-                String.format("%s is not on loan, so it can't be returned.", libraryMaterial.getId()));
-    }
+        }
 
-    @Override
-    public LibraryEvent reserveMaterial(Member member) {
-        String id = libraryMaterial.getId();
-        if (libraryMaterial.isReserver(member)) {
-            // a member can't reserve the same material twice
-            return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                    String.format("%s already reserved %s.", member.getName(), id));
-        }
-        Reservation reservation = new Reservation(member, libraryMaterial);
-        libraryMaterial.addReservation(reservation);
-        member.addMemberReservation(reservation);
-        return new LibraryEvent(EventType.MATERIAL_RESERVED, member, libraryMaterial,
-                String.format("%s reserved %s. Place in queue: %d.",
-                        member.getName(), id, libraryMaterial.getReservationCount()));
-    }
+        @Override
+        public LibraryEvent returnMaterial(Member member) {
+LibraryEvent event =new LibraryEvent(EventType.RETURN_ERROR,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"can't be returned without borrowing it first");
+                            return event;        }
 
-    // Only the first member in the queue can take the material.
-    @Override
-    public LibraryEvent completeReservation(Member member) {
-        String id = libraryMaterial.getId();
-        if (!libraryMaterial.isNextReserver(member)) {
-            return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                    String.format("%s is not first in the queue for %s.", member.getName(), id));
+        @Override
+        public LibraryEvent ReserveMaterial(Member member) {
+            if(this.libraryMaterial.isReserver(member)){
+                // a reserver can't re reserve a material 
+               LibraryEvent event =new LibraryEvent(EventType.RESERVATION_ERROR,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"is already reserved.");
+                            return event;
+            }
+            else{
+                Reservation reservation = new Reservation(member.getId(),this.libraryMaterial.getId());
+                this.libraryMaterial.addReservation(reservation);
+                 LibraryEvent event =new LibraryEvent(EventType.Material_RESERVED,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"is reserved sucessfully.");
+                            return event;
+            }
         }
-        if (!member.canBorrow()) {
-            return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                    String.format("%s can't take %s: they have reached their limit of %d loans.",
-                            member.getName(), id, member.getPolicy().getLoanLimit()));
-        }
-        Reservation reservation = new Reservation(member, libraryMaterial);
-        libraryMaterial.removeReservation(reservation);
-        member.removeMemberReservation(reservation);
-        Loan loan = new Loan(member, libraryMaterial);
-        LibraryDataBase.getDB().insertLoan(loan);
-        libraryMaterial.setState(new Borrowed(libraryMaterial));
-        return new LibraryEvent(EventType.RESERVATION_FULFILLED, member, libraryMaterial,
-                String.format("Reservation fulfilled: %s borrowed %s. Due back in %d days.",
-                        member.getName(), id, Loan.LOAN_DAYS));
-    }
 
-    @Override
-    public LibraryEvent declineReservation(Member member) {
-        String id = libraryMaterial.getId();
-        if (!libraryMaterial.isReserver(member)) {
-            return new LibraryEvent(EventType.RESERVATION_ERROR, member, libraryMaterial,
-                    String.format("%s has no reservation of %s to cancel.", member.getName(), id));
+        @Override
+        public LibraryEvent completeReservation(Member member) {
+            if(this.libraryMaterial.isReserver(member)){
+    LibraryDataBase database = LibraryDataBase.getDB();
+    this.libraryMaterial.removeReservation(new Reservation(member.getId(),this.libraryMaterial.getId()));
+    LocalDateTime now = LocalDateTime.now();
+    // when creating loan a loan id is automatically created for the loan
+    Loan loan = new Loan(now,now.plusDays(30),member,this.libraryMaterial,"borrowed");
+    // use the automatically created loan to store the loan in database
+    database.insertLoan(loan);
+    database.insertActiveLoan(loan);
+    this.libraryMaterial.setState(new Borrowed(this.libraryMaterial));
+    this.libraryMaterial.setStateEnum(States.Borrowed);
+return new LibraryEvent(EventType.RESERVATION_FULFILLED,member,this.libraryMaterial,"reservation fullfilled and material with id"+this.libraryMaterial.getId()+"is borrowed sucessfully.");
+            }
+            else{
+                return new LibraryEvent(EventType.RESERVATION_ERROR,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"is not reserved to be completed ");
+            }
         }
-        Reservation reservation = new Reservation(member, libraryMaterial);
-        libraryMaterial.removeReservation(reservation);
-        member.removeMemberReservation(reservation);
-        if (libraryMaterial.getNextReservation() == null) {
-            // nobody else is waiting, so anyone can borrow it now
-            libraryMaterial.setState(new Available(libraryMaterial));
-        }
-        // otherwise it stays RESERVED for the next member in the queue
-        return new LibraryEvent(EventType.RESERVATION_CANCELLED, member, libraryMaterial,
-                String.format("%s cancelled their reservation of %s.", member.getName(), id));
-    }
 
-    @Override
-    public States getStateEnum() {
-        return States.RESERVED;
+        @Override
+        public LibraryEvent declineReservation(Member member) {
+    if(this.libraryMaterial.isReserver(member)){
+    this.libraryMaterial.removeReservation(new Reservation(member.getId(),this.libraryMaterial.getId()));
+return new LibraryEvent(EventType.RESERVATION_CANCELLED,member,this.libraryMaterial,"material with id"+this.libraryMaterial.getId()+"'s reservation is cancelled sucessfully.");
+            }
+            else{
+                return new LibraryEvent(EventType.RESERVATION_ERROR,member,this.libraryMaterial,"there's no reservation of material with id"+this.libraryMaterial.getId()+"to cancel");
+            }
+                    }
     }
-}
