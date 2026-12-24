@@ -7,6 +7,7 @@ The project was built to practise **software design patterns**. This document ex
 ## Contents
 
 - [How to run](#how-to-run)
+- [Demo steps](#demo-steps)
 - [What the system does](#what-the-system-does)
 - [Lending rules](#lending-rules)
 - [Architecture at a glance](#architecture-at-a-glance)
@@ -35,6 +36,30 @@ The program starts with sample data:
 - **Members:** `Member001` is a student and `Member002` is staff.
 
 Type a menu number and press Enter. IDs are not case-sensitive, so `member001` works. All data is kept in memory and is lost when the program closes.
+
+## Demo steps
+
+Start the program and follow these steps in order. Together they show every pattern.
+
+| Step | Menu | Type | What you should see | Shows |
+| --- | --- | --- | --- | --- |
+| 1 | 1 | nothing | Seven materials | Iterator, MVC |
+| 2 | 7 | `Member001`, `Material001` | Borrowed, due back in 30 days | Command, State |
+| 3 | 7 | `Member002`, `Material001` | Refused: it is on loan | State |
+| 4 | 9 | `Member002`, `Material001` | Reserved, place in queue: 1 | State |
+| 5 | 13 | nothing | The reservation is cancelled | Command (undo) |
+| 6 | 9 | `Member002`, `Material001` | Reserved again | State |
+| 7 | 8 | `Member001`, `Material001`, then `yes` | Returned, and `Member002` takes it | State |
+| 8 | 7 | `Member001`, `Material002` | Borrowed (loan 1) | Strategy |
+| 9 | 7 | `Member001`, `Material003` | Borrowed (loan 2) | Strategy |
+| 10 | 7 | `Member001`, `Material004` | Borrowed (loan 3) | Strategy |
+| 11 | 7 | `Member001`, `Material005` | Refused: the student limit is 3 | Strategy |
+| 12 | 6 | `Member001`, `staff` | The limit is now 10 | Strategy, Factory |
+| 13 | 7 | `Member001`, `Material005` | Borrowed (loan 4) | Strategy |
+| 14 | 7 | `Member009`, `Material001` | Refused: no such member | Input check |
+| 15 | 12 | nothing | Every event so far, including the setup | Observer |
+
+Steps 1 to 14 all use the same `LibraryDataBase`, which is the Singleton. Menu 0 closes the program.
 
 ## What the system does
 
@@ -156,7 +181,7 @@ stateDiagram-v2
 | `LibraryMemberNotice` | Prints one line: `[ok]` or `[!]` and the description |
 | `LibraryActivityLog` | Passes the event to the model, which keeps it for the activity log |
 
-**Why we chose it.** The controller only knows the `LibraryObserver` interface. A new reaction is a new class that subscribes, with no change to existing code. Observers can also be removed: `Main` mutes the notice while it loads the sample data.
+**Why we chose it.** The controller only knows the `LibraryObserver` interface. A new reaction is a new class that subscribes, with no change to existing code. `Main` creates the notice after it loads the sample data, so the setup is recorded in the log but not printed. Observers can also be removed with `removeObserver`.
 
 ### 4. Singleton
 
@@ -170,7 +195,7 @@ stateDiagram-v2
 
 **Problem.** Code that loops over materials, members or loans should not depend on whether they are kept in a map, a list or anything else.
 
-**Solution.** Each collection is wrapped in an *aggregate* that creates an iterator with `hasNext()` and `Next()`.
+**Solution.** Each collection is wrapped in an *aggregate* that creates an iterator with `hasNext()` and `Next()`. The aggregate gives its map to the iterator, which walks the values.
 
 | Aggregate | Iterator |
 | --- | --- |
